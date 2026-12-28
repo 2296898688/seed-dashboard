@@ -1985,12 +1985,6 @@ function migrateData(data){
     }
   });
   for(const id of tests)data[id].v=testRows(id,data[id].v)
-  const demoVals={income:'1200',molecular:'36',phenoYear:'8600',phenoScale:'田间表型站 2 座，覆盖 2,000 亩',platformQual:'省级作物育种工程技术研究中心'};
-  for(const k in demoVals)if(data[k]&&String(data[k].v)===demoVals[k])data[k].v='';
-  const demoTests={resistance:[['金玉3号','大斑病'],['金玉3号','茎腐病'],['金麦5号','条锈病']],qualityTest:[['金玉3号','籽粒容重'],['金麦5号','蛋白质含量']]};
-  for(const k in demoTests)if(data[k])data[k].v=data[k].v.filter(r=>!demoTests[k].some(x=>r.variety===x[0]&&r.item===x[1]));
-  const dayFix={'金玉3号':['118',['']],'金种1号':['128',['']],'金种2号':['135',['','122']],'金麦5号':['215',['','235']]};
-  if(data.varieties)data.varieties.v.forEach(r=>{const f=dayFix[r.name];if(f&&f[1].includes(String(r.days??'')))r.days=f[0]});
   Object.keys(data).forEach(function(k){if(k!=='__devices'&&k!=='__feedUrl'&&!FIELD[k])delete data[k]});
   return syncDerived(data);
 }
@@ -2057,6 +2051,27 @@ function diffData(a,b){
 /* ================= 状态 ================= */
 var LS_KEY='seed-screen-admin-v1.optimized';
 var state;
+function seedHistory(s){
+ const first=s.versions[0]
+ if(s.builtInHistory||s.current!==1||s.versions.length!==1||first?.v!==1||first.pending||first.changes?.length||!['初始演示版','初始版本'].includes(first.note))return s
+ const final=clone(s.online)
+ const steps=[
+ ['2026-12-18 09:00','初始版本',{resRice:'12100',resCorn:'8100',resCore:'1210',inResearch:'226',rightApply:'58',rightGrant:'43',seedArea:'3000',seedYield:'1680',purity:'98.8',germination:'95.2',jobTransplant:'90',jobHarvest:'46'}],
+ ['2026-12-19 10:20','种质资源入库',['resRice','resCorn','resCore']],
+ ['2026-12-20 14:30','育种研发与品种权更新',['inResearch','rightApply','rightGrant']],
+ ['2026-12-21 16:15','制种产量与质量复核',['seedArea','seedYield','purity','germination']],
+ ['2026-12-22 14:55','田间作业进度更新',['jobTransplant','jobHarvest']]
+ ]
+ let data=clone(final)
+ const versions=steps.map(([time,note,patch],i)=>{
+  const prev=clone(data)
+  if(i===0)for(const [id,value] of Object.entries(patch))data[id].v=value
+  else for(const id of patch)data[id]=clone(final[id])
+  syncDerived(data)
+  return {v:i+1,time,published:time,note,person:'管理员',publisher:'管理员',pending:false,data:clone(data),changes:i?diffData(prev,data):[]}
+ })
+ return {...s,builtInHistory:1,current:5,versions:versions.reverse()}
+}
 function loadState(){
   try{
     var raw=localStorage.getItem(LS_KEY);
@@ -2117,9 +2132,10 @@ function markUnsaved(){
  unsaved=true;renderStatus()
 }
 window.addEventListener('beforeunload',e=>{if(unsaved){e.preventDefault();e.returnValue=''}})
-state=loadState()
+const loadedState=loadState()
+state=seedHistory(loadedState)
 var savedDraft=clone(state.draft)
-if(!isDisplay&&!state.rev)saveState()
+if(!isDisplay&&(!state.rev||state!==loadedState))saveState()
 var curRegion='top',curView='edit'
 function draftChanges(){return diffData(state.online,state.draft)}
 function renderStatus(){
@@ -3112,7 +3128,7 @@ function renderVersions(){
     +'<td><button type="button" class="linkBtn verName" onclick="toggleVersion('+v.v+')">'+esc(v.note==='初始演示版'?'初始版本':v.note||('第 '+v.v+' 次推送'))+' '+(open?'⌄':'›')+'</button></td>'
     +'<td>'+esc(v.published||v.time||'—')+'</td>'
     +'<td>'+(cur?'<span class="tag cur">展示中</span>':'<span class="tag">历史版</span>')+'</td><td>'+acts+'</td></tr>'
-    +(open?'<tr><td colspan="5">'+((v.changes&&v.changes.length)?changesListHtml(v.changes):'<span style="color:var(--mut)">无改动明细</span>')+'<div class="verActs"><button class="btn small" onclick="exportVersionJSON('+v.v+')">导出 JSON</button></div></td></tr>':'')
+    +(open?'<tr><td colspan="5">'+((v.changes&&v.changes.length)?changesListHtml(v.changes):(v.v===1?'<span style="color:var(--mut)">首次发布，无上一版本可对比</span>':'<span style="color:var(--mut)">无改动明细</span>'))+'<div class="verActs"><button class="btn small" onclick="exportVersionJSON('+v.v+')">导出 JSON</button></div></td></tr>':'')
   }).join('')
   document.getElementById('verList').innerHTML='<table class="verTable"><thead><tr><th>版本号</th><th>版本名称</th><th>推送时间</th><th>状态</th><th>操作</th></tr></thead><tbody>'+rows+'</tbody></table>'
 }
