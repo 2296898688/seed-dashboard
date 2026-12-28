@@ -995,14 +995,15 @@ dialog.liveCamera{width:min(860px,94vw);max-width:94vw;padding:18px 22px}
 <div class="app">
   <nav class="nav" aria-label="后台导航">
 <div class="brand"><svg viewBox="0 0 36 36" width="31" height="31" fill="none" stroke="#2056ad" stroke-width="2.5"><path d="M18 34V20Q18 5 34 5Q34 20 18 20ZM18 26Q18 12 3 12Q3 26 18 26ZM5 33H31"/></svg>种业大屏后台</div>
-    <button id="nav-versions" class="on" onclick="showView('versions')">
+    <button id="nav-edit" class="on" onclick="showView('edit')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4H4v16h16v-8M15 5l4 4M9 15l1-5 9-9 4 4-9 9Z"/></svg>内容配置</button>
+    <button id="nav-versions" onclick="showView('versions')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 8v4l3 2M3.5 12a8.5 8.5 0 1 1 2.5 6M3.5 12H7m-3.5 0 1-3.5"/></svg>
       版本管理</button>
 </nav>
 
   <div class="main">
     <div class="statusbar">
-      <button class="btn" onclick="showView('versions')">← 返回列表</button><div class="searchBox">
+      <strong class="contentTitle">内容配置</strong><div class="searchBox">
 <input id="searchInput" placeholder="搜索指标或分区" autocomplete="off"
           oninput="onSearch(this.value)" onkeydown="searchKey(event)" aria-label="搜索指标">
         <div id="searchResults" hidden></div>
@@ -1039,7 +1040,7 @@ dialog.liveCamera{width:min(860px,94vw);max-width:94vw;padding:18px 22px}
 
     <!-- ============ 版本管理 ============ -->
     <section class="view" id="view-versions" hidden>
-<div class="histTitle"><h2 class="page">版本管理</h2><span class="spacer"></span><button class="btn" onclick="openDisplay()">打开大屏 ↗</button><button class="btn primary" id="newPushBtn" onclick="newPush()">编辑当前版本</button></div>
+<div class="histTitle"><h2 class="page">版本管理</h2><span class="spacer"></span><button class="btn" onclick="openDisplay()">打开大屏 ↗</button></div>
       <div class="verList" id="verList"></div>
     </section>
   </div>
@@ -2119,18 +2120,18 @@ window.addEventListener('beforeunload',e=>{if(unsaved){e.preventDefault();e.retu
 state=loadState()
 var savedDraft=clone(state.draft)
 if(!isDisplay&&!state.rev)saveState()
-var curRegion='top',curView='versions'
+var curRegion='top',curView='edit'
 function draftChanges(){return diffData(state.online,state.draft)}
 function renderStatus(){
  $('undoUpload').hidden=!lastUpload||lastUpload.rev!==state.rev
  $('discardBtn').style.display=$('undoUpload').hidden?'':'none'
  const n=draftChanges().length
- $('statusText').textContent=saveProblem||(unsaved?'有未保存修改':n?n+' 处未推送':'与大屏 v'+state.current+' 一致')
+ $('statusText').textContent=saveProblem||(unsaved?'未保存修改':n?'草稿 · '+n+' 处改动':'展示版 v'+state.current)
  $('statusText').classList.toggle('dirty',!!saveProblem||!!n)
  $('discardBtn').hidden=!n
  $('pushTopBtn').disabled=!n
  $('pushTopBtn').textContent=n?'整体推送（'+n+'）':'整体推送'
- const sd=$('saveDraftBtn');if(sd){sd.classList.toggle('saveDirty',unsaved);sd.textContent=unsaved?'保存':'已保存'}
+ const sd=$('saveDraftBtn');if(sd){sd.classList.toggle('saveDirty',unsaved);sd.textContent='保存草稿';sd.disabled=!unsaved}
 }
 
 function showView(v){
@@ -2987,27 +2988,18 @@ function checkListHtml(res){
 
 let plan
 function nextNo(){return Math.max(0,...state.versions.map(x=>x.v))+1}
-function openPush(mode='push',number=0){
- if(unsaved)return toast('有未保存修改，请先点保存')
+function openPush(){
+ if(unsaved)return toast('有未保存修改，请先点保存草稿')
  renderStatus()
- const source=number?findVersion(number):null,save=mode==='save',rollback=mode==='rollback'
- const data=clone(source?source.data:state.draft)
+ const data=clone(state.draft)
  syncDerived(data)
  const ch=diffData(state.online,data)
- if(!source&&!ch.length)return toast('没有新的改动')
- const draft=state.draft
- let res
- try{state.draft=data;res=runChecks()}finally{state.draft=draft}
- const match=!save&&!source?state.versions.find(x=>x.pending&&!diffData(x.data,data).length):null
- const v=rollback?nextNo():source?.v||match?.v||nextNo()
- const existing=!rollback&&(source||match)
- plan={mode,v,number,existing:!!existing,data,ch,rev:state.rev}
- const name=existing?.note||(rollback?'回滚至 v'+number:'')
- const action=save?'保存版本':source?'确认重新推送':'确认推送'
- const preserve=source&&draftChanges().length&&diffData(data,draft).length
- const msg=source?'大屏切回 v'+number+' 的内容，不生成新版本。已有草稿保留。':'本机已打开的发布大屏将整版更新，生成新版本 v'+v+'。'
- openModal('<div class="modalBody pushModal"><h3>'+(source?'重新推送':'整体推送')+' · v'+v+'</h3><p>'+msg+'</p><div class="pushSummary"><span>改动 <b>'+ch.length+'</b> 处</span><span class="'+(res.errs.length?'bad':'ok')+'">错误 <b>'+res.errs.length+'</b></span></div><div class="pushBox">'+
- (existing?'<b>'+esc(name)+'</b>':'<label>版本名称（选填）<input id="memo" maxlength="50" placeholder="留空使用版本号" value="'+esc(name)+'"></label>')+
+ if(!ch.length)return toast('没有新的改动')
+ const res=runChecks(),v=nextNo()
+ plan={v,data,ch,rev:state.rev}
+ const name='',action='确认推送',msg='确认后生成版本 v'+v+'，当前大屏将整版更新。'
+ openModal('<div class="modalBody pushModal"><h3>'+ '整体推送' +' · v'+v+'</h3><p>'+msg+'</p><div class="pushSummary"><span>改动 <b>'+ch.length+'</b> 处</span><span class="'+(res.errs.length?'bad':'ok')+'">错误 <b>'+res.errs.length+'</b></span></div><div class="pushBox">'+
+ ('<label>版本名称（选填）<input id="memo" maxlength="50" placeholder="留空使用版本号" value="'+esc(name)+'"></label>')+
 '</div>'+
  '<div class="pushCols"><div><h4>相对当前大屏有 '+ch.length+' 处改动</h4>'+changesListHtml(ch)+'</div><div><h4>发布检查</h4>'+
  checkListHtml(res)+
@@ -3051,7 +3043,7 @@ const DEV_GUIDE=[
 ['设备经纬度无效','手动定位时经纬度留空或填字母','弹窗内红字提示填写有效经纬度','草稿不变'],
 ['移除设备','编辑设备点移除','页面弹窗确认，确认后从草稿移除','保存并推送后大屏才消失'],
 ['品种有关联记录','删除一个已有鉴定/检测记录的品种','提示先更换或删除关联记录','品种不删除'],
-['恢复旧版','在版本管理点历史版的恢复此版并确认','大屏切回旧版内容，不生成新版本','保留已有草稿并重新计算差异'],
+['引用历史版','选择引用此版','有草稿时确认覆盖','仅更新草稿，大屏不变'],
 ['设备接口连不上','设备数据源填一个打不开的接口地址并保存','弹窗内显示失败原因','继续用原数据源'],
 ['撤销所有修改','改完保存后点撤销所有修改','弹窗确认放弃几处修改','草稿恢复到当前大屏版本'],
 ];
@@ -3068,32 +3060,17 @@ function changesListHtml(changes){
 }
 
 function doPush(){
- if(!plan||state.rev!==plan.rev)return toast('草稿有更新，请重新确认')
- const {mode,v,number,existing,data,ch}=plan
- const next=clone(state),save=mode==='save',person='管理员'
- next.pusher=person
- const at=nowStr()
- if(number){
-  next.keepDraft=hasSavedDraft();next.online=clone(data);next.draft=next.keepDraft?clone(savedDraft):clone(data);next.current=number;try{localStorage.setItem(sensorKey,data.__feedUrl||'')}catch{} feed.poll();
-  next.log=[...(next.log||[]),at+' · '+person+' 重新推送 v'+number];
-  if(!saveState(next))return
-  plan=null;unsaved=false;expandedVers={}
-  closeModal();renderStatus();renderForm();renderPreview();if(curView==='versions')renderVersions()
-  toast('已重新推送 v'+number+'，未生成新版本');return
- }
- if(!existing)next.versions.unshift({v,time:at,person,note:$('memo').value.trim()||('版本 v'+v),changes:ch,data,pending:save,from:mode==='rollback'?number:0})
- if(!save){
-  const entry=next.versions.find(x=>x.v===v)
-  entry.pending=false;entry.published=at;entry.publisher=person
-  next.keepDraft=false;next.online=clone(data);next.current=v;try{localStorage.setItem(sensorKey,data.__feedUrl||'')}catch{} feed.poll();
-  next.draft=clone(data)
- }
+ if(!plan||state.rev!==plan.rev||unsaved||diffData(plan.data,state.draft).length)return toast('草稿有更新，请重新确认')
+ if(runChecks().errs.length)return toast('请先修正错误')
+ const {v,data,ch}=plan,at=nowStr(),next=clone(state)
+ next.versions.unshift({v,time:at,published:at,person:'管理员',publisher:'管理员',note:$('memo').value.trim()||('版本 v'+v),changes:ch,data:clone(data),pending:false})
+ next.current=v;next.online=clone(data);next.draft=clone(data);next.keepDraft=false;next.savedAt=''
  if(!saveState(next))return
- plan=null;unsaved=false;lastUpload=null;expandedVers={[v]:1}
+ try{localStorage.setItem(sensorKey,data.__feedUrl||'')}catch{}
+ feed.poll();plan=null;unsaved=false;lastUpload=null;expandedVers={}
  closeModal();renderStatus();renderForm();renderPreview();showView('versions')
- toast(save?'已保存 v'+v+'，大屏保持不变':(mode==='rollback'?'已回滚，生成 ':'已整体推送 ')+'v'+v)
+ toast('已整体推送 v'+v)
 }
-
 function confirmDiscard(){
   var ch=draftChanges();
   openModal('<div class="modalBody"><h3>'+(ch.length?'撤销 '+ch.length+' 处修改？':'撤销未保存修改？')+'</h3></div>'
@@ -3112,50 +3089,25 @@ function toggleVersion(v){
   expandedVers[v]=!expandedVers[v];renderVersions();
 }
 function leaveEditor(){
- openModal('<div class="modalBody"><h3>是否保存本次修改？</h3><p>保存后返回版本列表。'+(diffData(state.online,savedDraft).length?'不保存将恢复上次保存的草稿。':'不保存将放弃本次输入。')+'</p></div><div class="modalActs"><button class="btn" onclick="closeModal()">取消</button><button class="btn" onclick="finishEditing(false)">不保存并返回</button><button class="btn primary" onclick="finishEditing(true)">保存并返回</button></div>')
+ openModal('<div class="modalBody"><h3>是否保存本次修改？</h3><p>保存后进入版本管理。'+(diffData(state.online,savedDraft).length?'不保存将恢复上次保存的草稿。':'不保存将放弃本次输入。')+'</p></div><div class="modalActs"><button class="btn" onclick="closeModal()">取消</button><button class="btn" onclick="finishEditing(false)">不保存并离开</button><button class="btn primary" onclick="finishEditing(true)">保存并离开</button></div>')
 }
 function finishEditing(save){
  if(save&&!saveDraft()){renderStatus();return}
  if(!save){state.draft=clone(savedDraft);unsaved=false;saveProblem=''}
  lastUpload=null;closeModal();renderStatus();renderForm();renderPreview();showView('versions')
 }
-function resumeDraft(){
- if(unsaved)return
- if(modal.open)closeModal()
- state.draft=clone(savedDraft)
- showView('edit');renderStatus();renderForm();renderPreview()
-}
-function newPush(){
- if(hasSavedDraft())return
- resumeDraft()
-}
-function deleteStoredDraft(){
- confirmModal('删除草稿？','删除后无法恢复，当前大屏和历史版本不受影响。','确认删除',()=>clearStoredDraft())
-}
-function clearStoredDraft(){
- if(!saveState({...state,keepDraft:false,draft:clone(state.online),savedAt:''}))return
- unsaved=false;lastUpload=null;closeModal()
- renderStatus();renderVersions()
- toast('草稿已删除')
-}
-function hasSavedDraft(){return !!state.keepDraft||!!diffData(state.online,savedDraft).length}
-function restoreButton(n){
- return '<button class="btn small" onclick="switchVersion('+n+')">恢复此版</button>'
-}
 function renderVersions(){
   if(!expandedVers)expandedVers={}
-  const dc=draftChanges().length
-  $('newPushBtn').hidden=hasSavedDraft()
-  if(!state.versions.length&&!dc){
-   document.getElementById('verList').innerHTML='<div class="emptyCard"><h3>还没有推送版本</h3><p style="color:var(--mut)">点击「编辑当前版本」，保存并整体推送后生成第一版。</p></div>'
+  const published=state.versions.filter(x=>!x.pending)
+  if(!published.length){
+   $('verList').innerHTML='<div class="emptyCard">尚无正式版本。请在内容配置中保存草稿并整体推送。</div>'
    return
   }
-  const draftRow=hasSavedDraft()?'<tr class="draftRow"><td>草稿</td><td>'+dc+' 处改动</td><td>—</td><td><span class="tag draftTag">未推送</span></td><td><div class="savedActions"><button class="btn small" onclick="resumeDraft()">继续编辑</button><button class="btn small" onclick="viewDraft()">预览</button><button class="btn small primary" onclick="openPush()" '+(dc?'':'disabled title="与展示版一致，无需推送"')+'>整体推送</button><button class="linkBtn" onclick="deleteStoredDraft()">删除</button></div></td></tr>':''
-  const rows=draftRow+[...state.versions].sort((a,b)=>b.v-a.v).map(v=>{
+  const rows=published.sort((a,b)=>b.v-a.v).map(v=>{
    const cur=v.v===state.current,open=!!expandedVers[v.v]
    const acts=cur
     ?'<button class="btn small" onclick="viewVersion('+v.v+')">预览</button>'
-    :'<button class="btn small" onclick="viewVersion('+v.v+')">预览</button> '+restoreButton(v.v)
+    :'<button class="btn small" onclick="viewVersion('+v.v+')">预览</button> '+'<button class="btn small" onclick="referenceVersion('+v.v+')">引用此版</button>'
    return '<tr class="'+(cur?'curRow':'')+'"><td>v'+v.v+'</td>'
     +'<td><button type="button" class="linkBtn verName" onclick="toggleVersion('+v.v+')">'+esc(v.note==='初始演示版'?'初始版本':v.note||('第 '+v.v+' 次推送'))+' '+(open?'⌄':'›')+'</button></td>'
     +'<td>'+esc(v.published||v.time||'—')+'</td>'
@@ -3168,46 +3120,27 @@ function renderVersions(){
 function findVersion(v){return state.versions.filter(function(x){return x.v===v})[0]}
 function viewVersion(n){showBoard(findVersion(n).data,'版本 v'+n,n)}
 function viewDraft(){showBoard(state.draft,'草稿预览')}
-function switchVersion(n){
- const keep=hasSavedDraft()
- const count=keep?diffData(findVersion(n).data,savedDraft).length:0
- confirmModal('恢复 v'+n+'？','大屏将切换至 v'+n+'，不新增版本。'+(keep?'保留已保存的草稿，切换后与展示版有 '+count+' 处差异。':''),'确认恢复',function(){
-  const ver=findVersion(n),next=clone(state),data=clone(ver.data)
-  next.keepDraft=keep;next.online=clone(data);next.draft=keep?clone(savedDraft):clone(data);next.current=n
-  next.log=[...(next.log||[]),nowStr()+' · 管理员 切到 v'+n+' 展示']
-  if(!saveState(next))return
-  try{localStorage.setItem(sensorKey,data.__feedUrl||'')}catch{} feed.poll()
-  unsaved=false;renderStatus();renderForm();renderPreview();renderVersions();toast('已恢复 v'+n+' 展示，未生成新版本')
- })
-}
-function publishSaved(n){openPush(findVersion(n).pending?'push':'rollback',n)}
-function copyVersion(n){
- if(unsaved)return toast('有未保存修改，请先点保存')
- renderStatus()
- if(draftChanges().length){confirmModal('复制为草稿','当前草稿有未推送修改。先保留一份草稿快照，再载入 v'+n+'？','保留并载入',function(){doCopyVersion(n)});return}
- doCopyVersion(n);
-}
-function doCopyVersion(n){
- const next=clone(state)
- if(draftChanges().length&&!state.versions.some(x=>!diffData(x.data,state.draft).length)){
-  if(runChecks().errs.length)return toast('请先修正草稿错误，或导出后撤销修改')
-  next.versions.unshift({v:nextNo(),time:nowStr(),person:state.pusher||'管理员',note:'复制前的草稿',pending:true,changes:draftChanges(),data:clone(state.draft)})
+function referenceVersion(n){
+ const ver=findVersion(n)
+ if(!ver||ver.pending||n===state.current)return
+ const apply=()=>{
+  const draft=clone(ver.data)
+  syncDerived(draft)
+  if(!saveState({...state,draft,keepDraft:false,savedAt:nowStr()}))return
+  lastUpload=null;unsaved=false;showView('edit');renderStatus();renderForm();renderPreview();fitScreens()
+  toast('已引用 v'+n+'，大屏仍展示 v'+state.current)
  }
- next.draft=clone(findVersion(n).data)
- if(!saveState(next))return
- showView('edit');renderForm();renderStatus();renderPreview();toast('已复制 v'+n+'，大屏未改变')
+ if(state.keepDraft||diffData(state.online,savedDraft).length){
+  confirmModal('引用 v'+n+' 并覆盖草稿？','确认后整份草稿将替换为 v'+n+' 的内容，原草稿无法恢复。当前大屏不变。','确认引用',apply)
+ }else apply()
 }
-
-/* ================= JSON 模板 =================
-   导出整份；导入可只含部分字段，只校验 key 与值类型。
-   兼容旧整份模板：荣誉换行字符串、品种/投入旧字段、茬口/历程文本。 */
 var lastUpload=null;
 function exportVersionJSON(n){
   const ver=findVersion(n),old=state.draft
   try{state.draft=clone(ver.data);exportJSON('v'+n)}finally{state.draft=old}
 }
 function exportJSON(verLabel){
-  if(!verLabel&&unsaved)return toast('有未保存修改，请先点保存')
+  if(!verLabel&&unsaved)return toast('有未保存修改，请先点保存草稿')
   syncDerived(state.draft);
   var t=new Date(),p=function(n){return String(n).padStart(2,'0')};
   var payload={
@@ -3447,7 +3380,7 @@ function undoUpload(){
 /* ================= 初始化 ================= */
 if(isDisplay)startLive()
 else{
- renderStatus();renderDirectory();renderForm();renderPreview();showView('versions')
+ renderStatus();renderDirectory();renderForm();renderPreview();showView('edit')
  if(location.hash==='#iot')settingsFeed()
   new ResizeObserver(fitScreens).observe($('previewWrap'))
 }
@@ -3464,7 +3397,11 @@ else{
 </style>
 <style>body.annotating{--rail:clamp(310px,25vw,410px);padding-right:var(--rail)}
 body.annotating .app{grid-template-columns:minmax(0,1fr)}
-body.annotating .app>.nav{display:none}
+body.annotating .app>.nav{display:flex;position:static;flex-direction:row;height:auto;gap:8px;align-items:center;border-bottom:1px solid #d9e2ed;padding:8px 20px}
+body.annotating .app>.nav button{width:auto}
+body.annotating .app>.nav .brand{margin:0;padding:0 12px;border:0;width:auto}
+.contentTitle{white-space:nowrap;font-size:17px}.statusbar{flex-wrap:wrap}.statusbar .acts{align-items:center}
+
 body.annotating .statusbar{flex-wrap:wrap;padding:12px 22px;gap:12px}
 body.annotating .statusbar .acts{gap:12px}
 body.annotating .editGrid{grid-template-columns:minmax(0,1fr);gap:14px}
@@ -3536,7 +3473,7 @@ function rulePoints(text){
 }
 function pageIntro(h,title){
 const pages={
-versions:hasSavedDraft()?['仅保留一份已保存的草稿，置于首行。恢复历史版只切换展示内容。草稿保留，差异数按新展示版重算。','继续编辑|保存|整体推送']:['无草稿时可编辑当前版本，也可二次确认后恢复历史版本。保存后有改动才生成草稿。未保存的输入不进入列表。','编辑当前版本|保存草稿|整体推送'],
+versions:['只展示正式推送过的版本，按版本号倒序排列。引用历史版本只更新草稿，不直接切换大屏。推送成功后新增版本，原版本保留。','预览|引用此版|核对草稿|整体推送'],
 enterprise:['名称、简介和主营业务去空格后不能为空。成立年份为 1900 至 2100 的四位数，注册资本为非负整数。荣誉至少一条，空行会阻止推送。','填写资料|整理荣誉|预览概况'],
 top:['引用项只读，由来源模块重新计算。试验田面积、在研品系为非负整数。本年国审不得超过国审总数。成果转化收入可空，填写时为非负整数。','填写本页|核对来源|预览汇总'],
 breed:['数量必填且为非负整数。授权数大于申请数时禁止推送。国审或省审修改后，重新计算审定合计并同步综合统计。','录入数量|核对合计|查看漏斗'],
@@ -3556,7 +3493,7 @@ if(h!==document.body){
  [/选择设备|编辑设备/,['只配置设备展示和定位，不在此录入监测值。保存到草稿后还需要整版推送。','核对设备|选择定位|写入草稿']],
  [/设备数据源/,['定位、监测和视频通过设备编号匹配。连接失败时保留原来源。','填来源|校验连接|保存设置']],
  [/推送/,['按整份配置检查，不按单一模块推送。有错误时禁用确认按钮，选填项留空不提示，取消保留草稿。','核对差异|发布检查|确认推送']],
- [/恢复/,['恢复只切换展示版本，保留已有草稿。没有草稿时不生成草稿。','核对版本|确认恢复|切换展示']],
+ [/引用/,['仅替换配置草稿。取消保留原草稿，确认后回显选中版本。','选择历史版|确认引用|核对草稿']],
  [/撤销/,['撤销范围是整份草稿。已展示的大屏保持不变。','核对范围|确认撤销|还原草稿']],
  [/移除/,['移除本大屏中的关联，不删除平台设备。','核对设备|确认移除|更新草稿']],
  [/复制/,['复制只影响草稿，当前展示版本保持不变。','保留草稿|载入所选版']],
@@ -3578,10 +3515,6 @@ function build(h){
  }
  if(h===document.body&&curView==='versions'){
  title='版本管理'
- if(!$('newPushBtn').hidden)add('#newPushBtn','编辑当前版本','载入当前展示版。进入编辑页不生成草稿，也不修改大屏。')
- add('.savedActions [onclick="resumeDraft()"]','继续编辑','从草稿行进入，回显上次保存的整份草稿。再次保存覆盖同一份草稿。保存内容与展示版一致时移除草稿行。')
- add('.savedActions .primary','草稿预览与推送','预览读取已保存的草稿，不切换展示版。整体推送先校验再确认。取消或校验失败时保留草稿。')
- add('.savedActions .linkBtn','删除草稿','确认删除后可从右上角重新编辑当前展示版。取消则保留草稿，展示版和历史记录均不变。')
 
  add('[onclick="openDisplay()"]','打开大屏','另开窗口查看当前展示版。后台还没推送的修改不会出现在这里。')
  add('.verName','版本名称与导出','点击名称展开改动及导出入口。导出所选版本的完整配置，不使用当前草稿。')
@@ -3589,7 +3522,7 @@ function build(h){
  
  add('.tag.cur','展示中','同一时间只有一版生效。首次推送前列表为空，保存草稿不会增加版本。')
  add('[onclick^="viewVersion"]','预览','查看所选行的版本内容。关闭预览回到列表，不改变展示中版本。')
- add('[onclick^="switchVersion"]','恢复此版','所有历史版均可恢复。确认后仅切换展示版，不新增版本。已有草稿保留完整内容并重新计算差异。差异为零时保留草稿行，禁止重复推送。')
+ add('[onclick^="referenceVersion"]','引用此版','无草稿时直接载入并保存为草稿。已有草稿时先确认是否整份覆盖。引用成功后进入内容配置，可继续修改或整体推送。大屏和版本号均保持不变。')
 
  add('.emptyCard','首次配置','首次推送成功后生成第一条版本记录。')
  }else if(h===document.body){
@@ -3661,8 +3594,8 @@ function build(h){
  add('.statusbar .jsonAct + .jsonAct','上传 JSON（导入）','一次选一个文件。接受模板版本 1 至 7，也兼容未标版本的旧格式。校验失败时列出错误，整份不回填。无差异时只提示，不产生新改动。导入成功后定位首处变化，刷新预览并标为未保存。')
  rows.at(-1).extra='按指标标识匹配，未提供的指标保留原值。普通列表整项替换。地块按编号合并，未提供的地块保留原值。自动合计忽略导入值，按明细重新计算。设备清单缺省则保留，提供则整表替换，空列表会清空设备。'
  add('#undoUpload','撤销这次上传','仅保留最近一次上传前的草稿。撤销会同时丢弃上传后手改的内容，恢复后仍需保存。保存成功后入口消失。')
- add('.statusbar > button:first-child','返回列表','没有新改动时直接返回。存在未保存修改时可保存并返回、放弃本次修改或取消离开。')
- add('#saveDraftBtn','保存与整体推送','保存整份配置。有差异才生成或更新草稿，不更新大屏。未保存或与展示版无差异时不进入推送确认。存在校验错误时禁止推送，选填项为空不拦截。')
+ add('.statusbar .contentTitle','内容配置','有草稿时回显草稿，否则载入展示版。切换到版本管理前，未保存修改可保存、放弃或取消离开。')
+ add('#saveDraftBtn','保存与整体推送','保存整份配置。有差异才生成或更新草稿，不更新大屏。未保存或与展示版无差异时不进入推送确认。推送成功后创建新版本并清除草稿状态。存在校验错误时禁止推送，选填项为空不拦截。')
  }else if(h.id==='modal'){
  title=q('h3',h)?.textContent||'操作确认'
 
@@ -3670,10 +3603,10 @@ function build(h){
 
  if(/是否保存本次修改/.test(title)){
  add('.modalActs button:first-child','取消','留在编辑页，保留全部输入。')
- add('.modalActs button:nth-child(2)','不保存并返回','丢弃本次编辑。已有草稿恢复到上次保存的值，无草稿则不生成任何记录。')
- add('.modalActs .primary','保存并返回','保存成功后返回列表。有差异时新增或更新唯一草稿，与展示版一致时不显示草稿行。')
- }else if(/删除草稿/.test(title)){
- add('.modalActs .primary','确认删除','删除成功后刷新列表。取消或删除失败时原草稿仍可继续编辑。')
+ add('.modalActs button:nth-child(2)','不保存并离开','丢弃本次编辑。已有草稿恢复到上次保存的值，无草稿则不生成任何记录。')
+ add('.modalActs .primary','保存并离开','保存成功后进入版本管理。有差异时新增或更新唯一草稿，草稿不进入版本列表。')
+ }else if(/引用/.test(title)){
+ add('.modalActs .primary','确认引用','保存成功后跳转至内容配置，整份草稿替换为所选版本。取消或保存失败时保留原稿。')
  }else if(q('#sensorName',h)){
  add('#sensorPick,.deviceIdentity','设备来源','仅可选择未加入的设备。编号和类型来自平台，展示名称可另填，不能与已有设备重名。')
  add('.geoHead','定位方式','默认跟随平台经纬度，适合移动无人机。手动定位后使用固定坐标，切回跟随后恢复平台位置。')
@@ -3706,7 +3639,7 @@ function build(h){
  }
  return {title,rows}
 }
-const triggers=['.histTitle .spacer','.statusbar > button:first-child'].map((sel,i)=>{
+const triggers=['.histTitle .spacer','.statusbar .contentTitle'].map((sel,i)=>{
  const b=document.createElement('button');b.type='button';b.className=i?'linkBtn':'btn';b.style.whiteSpace='nowrap';b.dataset.annotationToggle='';q(sel).after(b);return b
 })
 for(const b of triggers){b.textContent='开启标注';b.onclick=()=>set(!on)}
