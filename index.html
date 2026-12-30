@@ -686,15 +686,15 @@ dialog.geoModal{width:min(530px,94vw)}
 .geoVisible input{accent-color:var(--g);width:16px;height:16px;margin:0}
 .geoForm small{margin-top:-7px}
 .geoForm .feedError:empty{display:none}
-.jsonAct{display:inline-flex;align-items:center;gap:6px;color:#405457;background:white;border:none;font-size:14px;min-height:36px;padding:6px 7px;white-space:nowrap}
-.jsonAct:hover{background:var(--g-soft);color:var(--g);border-radius:5px}
-.jsonAct svg{width:16px;height:16px}
+
+
+
 .statusbar .searchBox{flex-basis:clamp(170px,21vw,330px)}
 .statusbar .acts{align-items:center}
 .statusbar .acts #saveBtn{margin-left:6px}
-@media(max-width:1220px){.statusbar .acts{gap:5px}.jsonAct{padding:5px}.statusbar .searchBox{flex-basis:180px}.statusbar{gap:8px}}
+@media(max-width:1220px){.statusbar .acts{gap:5px}.statusbar .searchBox{flex-basis:180px}.statusbar{gap:8px}}
 @media(max-width:980px){.statusbar .acts{width:100%}.statusbar .acts #saveBtn{margin-left:auto}}
-@media(max-width:580px){.statusbar .acts{display:grid;grid-template-columns:1fr 1fr}.statusbar .acts #saveBtn{margin:0}.jsonAct{justify-content:center}}
+@media(max-width:580px){.statusbar .acts{display:grid;grid-template-columns:1fr 1fr}.statusbar .acts #saveBtn{margin:0}}
 
 .feedError{font-size:14px;color:var(--red)}.devTable{border-collapse:collapse;width:100%;font-size:14px}.devTable th,.devTable td{border:1px solid var(--line2);padding:8px 10px;text-align:left;vertical-align:top}.devTable th{background:var(--g-soft)}.apiConfig{margin-top:15px}.apiConfig details{margin-top:12px}.apiConfig pre{padding:12px;background:#f3f6f6;white-space:pre-wrap;font-size:13px}
 .cameraView{overflow:hidden;position:relative;background:#edf1f2;border-radius:6px;text-align:center;color:var(--mut)}
@@ -1009,12 +1009,12 @@ dialog.liveCamera{width:min(860px,94vw);max-width:94vw;padding:18px 22px}
         <div id="searchResults" hidden></div>
       </div>
       <span class="statusText" id="statusText"></span>
-<button class="linkBtn" id="undoUpload" hidden onclick="undoUpload()">撤销这次上传</button><button class="linkBtn" id="discardBtn" onclick="confirmDiscard()" hidden>撤销所有修改</button>
+<button class="linkBtn" id="discardBtn" onclick="confirmDiscard()" hidden>撤销所有修改</button>
       <div class="acts">
-<button type="button" class="jsonAct" onclick="exportJSON()" title="导出当前草稿 JSON"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>导出 JSON</button>
-<button type="button" class="jsonAct" onclick="document.getElementById('importFile').click()" title="将 JSON 内容回填到草稿"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>上传 JSON</button>
 
-<input type="file" id="importFile" accept=".json,application/json" hidden onchange="importJSONFile(this)">
+
+
+
 <button class="btn" id="saveDraftBtn" onclick="manualSaveDraft()" title="保存整份草稿（Ctrl+S）">保存</button>
 <button class="btn primary" id="pushTopBtn" onclick="openPush()">整体推送</button>
 
@@ -2103,12 +2103,12 @@ let saveProblem=''
 function saveState(next=state){
  try{
   const saved=JSON.parse(localStorage.getItem(LS_KEY)||'null')
-  if((saved?.rev||0)!==(state.rev||0))throw Error('其他窗口已有修改，请先导出 JSON 再刷新')
+  if((saved?.rev||0)!==(state.rev||0))throw Error('其他窗口已有修改，请保留本次输入后刷新')
   const copy={...next,rev:(state.rev||0)+1}
   localStorage.setItem(LS_KEY,JSON.stringify(copy))
   state=copy;savedDraft=clone(copy.draft);saveProblem='';return true
  }catch(e){
-  saveProblem=e.name==='QuotaExceededError'?'浏览器空间不足，请导出 JSON':e.name==='Error'?e.message:'浏览器存储不可用'
+  saveProblem=e.name==='QuotaExceededError'?'浏览器存储空间不足，未保存修改':e.name==='Error'?e.message:'浏览器存储不可用'
   if($('statusText'))$('statusText').textContent=saveProblem
   if($('modal').open)closeModal()
   toast('没有保存。'+saveProblem);return false
@@ -2139,8 +2139,8 @@ if(!isDisplay&&(!state.rev||state!==loadedState))saveState()
 var curRegion='top',curView='edit'
 function draftChanges(){return diffData(state.online,state.draft)}
 function renderStatus(){
- $('undoUpload').hidden=!lastUpload||lastUpload.rev!==state.rev
- $('discardBtn').style.display=$('undoUpload').hidden?'':'none'
+
+
  const n=draftChanges().length
  $('statusText').textContent=saveProblem||(unsaved?'未保存修改':n?'草稿 · '+n+' 处改动':'展示版 v'+state.current)
  $('statusText').classList.toggle('dirty',!!saveProblem||!!n)
@@ -2153,7 +2153,7 @@ function renderStatus(){
 function showView(v){
   if(v==='versions'&&curView==='edit'&&unsaved){
     if(diffData(savedDraft,state.draft).length)return leaveEditor()
-    unsaved=false;lastUpload=null;renderStatus()
+    unsaved=false;renderStatus()
   }
   curView=v;
   ['edit','versions'].forEach(function(x){
@@ -3046,15 +3046,15 @@ function confirmModal(title,msg,label,fn){
 }
 function runConfirm(){const fn=pendingConfirm;pendingConfirm=null;closeModal();if(fn)fn()}
 const DEV_GUIDE=[
-['未保存就推送/导出','改一个数字不点保存，直接点整体推送','提示“有未保存修改，请先点保存”，不打开推送弹窗','草稿未保存，大屏不变'],
+['未保存就推送','改一个数字不点保存，直接点整体推送','提示“有未保存修改，请先点保存”，不打开推送弹窗','草稿未保存，大屏不变'],
 ['字段填错','把百分比填成 120，或人数填小数、字母','输入框下方红字说明，推送弹窗里同一错误可点击定位，修正前不能推送','草稿可保存，大屏不变'],
 
 ['没有改动','不改任何内容点整体推送','按钮不可点或提示“没有新的改动”','不生成新版本'],
 ['保存失败','浏览器禁用站点存储或空间不足时点保存','提示“没有保存”及原因，保存按钮保持橙色','草稿未保存，大屏不变'],
-['另一个窗口改过','两个窗口打开同一后台，一边保存后另一边再保存','提示其他窗口已有修改，请先导出 JSON 再刷新','不覆盖另一窗口内容'],
-['JSON 格式错','上传一个内容不是 JSON 的 .json 文件','弹窗“上传失败，草稿未改动”','草稿和大屏都不变'],
-['JSON 字段错','上传缺品种名称或类型不对的 JSON','弹窗逐条列出错误字段','草稿和大屏都不变'],
-['JSON 与草稿一致','导出 JSON 后原样上传','提示文件内容与当前草稿一致','不产生未保存修改'],
+['另一个窗口改过','两个窗口打开同一后台，一边保存后另一边再保存','提示其他窗口已有修改，请保留本次输入后刷新','不覆盖另一窗口内容'],
+
+
+
 ['设备重名/重复','编辑设备时改成已有设备的展示名称','弹窗内红字提示使用不同名称，不关闭弹窗','草稿不变'],
 ['设备经纬度无效','手动定位时经纬度留空或填字母','弹窗内红字提示填写有效经纬度','草稿不变'],
 ['移除设备','编辑设备点移除','页面弹窗确认，确认后从草稿移除','保存并推送后大屏才消失'],
@@ -3083,7 +3083,7 @@ function doPush(){
  next.current=v;next.online=clone(data);next.draft=clone(data);next.keepDraft=false;next.savedAt=''
  if(!saveState(next))return
  try{localStorage.setItem(sensorKey,data.__feedUrl||'')}catch{}
- feed.poll();plan=null;unsaved=false;lastUpload=null;expandedVers={}
+ feed.poll();plan=null;unsaved=false;expandedVers={}
  closeModal();renderStatus();renderForm();renderPreview();showView('versions')
  toast('已整体推送 v'+v)
 }
@@ -3110,7 +3110,7 @@ function leaveEditor(){
 function finishEditing(save){
  if(save&&!saveDraft()){renderStatus();return}
  if(!save){state.draft=clone(savedDraft);unsaved=false;saveProblem=''}
- lastUpload=null;closeModal();renderStatus();renderForm();renderPreview();showView('versions')
+ closeModal();renderStatus();renderForm();renderPreview();showView('versions')
 }
 function renderVersions(){
   if(!expandedVers)expandedVers={}
@@ -3128,7 +3128,7 @@ function renderVersions(){
     +'<td><button type="button" class="linkBtn verName" onclick="toggleVersion('+v.v+')">'+esc(v.note==='初始演示版'?'初始版本':v.note||('第 '+v.v+' 次推送'))+' '+(open?'⌄':'›')+'</button></td>'
     +'<td>'+esc(v.published||v.time||'—')+'</td>'
     +'<td>'+(cur?'<span class="tag cur">展示中</span>':'<span class="tag">历史版</span>')+'</td><td>'+acts+'</td></tr>'
-    +(open?'<tr><td colspan="5">'+((v.changes&&v.changes.length)?changesListHtml(v.changes):(v.v===1?'<span style="color:var(--mut)">首次发布，无上一版本可对比</span>':'<span style="color:var(--mut)">无改动明细</span>'))+'<div class="verActs"><button class="btn small" onclick="exportVersionJSON('+v.v+')">导出 JSON</button></div></td></tr>':'')
+    +(open?'<tr><td colspan="5">'+((v.changes&&v.changes.length)?changesListHtml(v.changes):(v.v===1?'<span style="color:var(--mut)">首次发布，无上一版本可对比</span>':'<span style="color:var(--mut)">无改动明细</span>'))+'</td></tr>':'')
   }).join('')
   document.getElementById('verList').innerHTML='<table class="verTable"><thead><tr><th>版本号</th><th>版本名称</th><th>推送时间</th><th>状态</th><th>操作</th></tr></thead><tbody>'+rows+'</tbody></table>'
 }
@@ -3143,255 +3143,255 @@ function referenceVersion(n){
   const draft=clone(ver.data)
   syncDerived(draft)
   if(!saveState({...state,draft,keepDraft:false,savedAt:nowStr()}))return
-  lastUpload=null;unsaved=false;showView('edit');renderStatus();renderForm();renderPreview();fitScreens()
+  unsaved=false;showView('edit');renderStatus();renderForm();renderPreview();fitScreens()
   toast('已引用 v'+n+'，大屏仍展示 v'+state.current)
  }
  if(state.keepDraft||diffData(state.online,savedDraft).length){
   confirmModal('引用 v'+n+' 并覆盖草稿？','确认后整份草稿将替换为 v'+n+' 的内容，原草稿无法恢复。当前大屏不变。','确认引用',apply)
  }else apply()
 }
-var lastUpload=null;
-function exportVersionJSON(n){
-  const ver=findVersion(n),old=state.draft
-  try{state.draft=clone(ver.data);exportJSON('v'+n)}finally{state.draft=old}
-}
-function exportJSON(verLabel){
-  if(!verLabel&&unsaved)return toast('有未保存修改，请先点保存草稿')
-  syncDerived(state.draft);
-  var t=new Date(),p=function(n){return String(n).padStart(2,'0')};
-  var payload={
-    template:'种业大屏内容模板',
-    schemaVersion:7,
-    version:verLabel||('草稿（当前大屏 v'+state.current+'）'),
-    exportedAt:nowStr()+':'+p(t.getSeconds()),
-    '_说明':'修改字段的 value 后上传，未提供的字段保持不变。devices 为完整设备列表。positionMode 为 auto 时跟随接口，为 manual 时填写 longitude 和 latitude。',
-    fields:F.map(function(f){
-      var v=val(state.draft,f[0]);
-      if(NUM_KINDS[f[5]]){const parsed=parseNumeric(v,f[5]);v=parsed.empty?null:parsed.ok?parsed.value:v}
-      else v=clone(v);
-      var item={region:f[1],regionName:regionName(f[1]),key:f[0],name:f[2],value:v,unit:f[4],type:f[5]};
-      if(DERIVED_IDS[f[0]])item.derived=true;
-      return item;
-    }),
-    devices:clone(devicesOf(state.draft))
-  };
-  var blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'});
-  var a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);
-  a.download='种业大屏内容-'+(verLabel||('草稿-v'+state.current))+'-'+'-'+t.getFullYear()+p(t.getMonth()+1)+p(t.getDate())+'-'+p(t.getHours())+p(t.getMinutes())+'.json';
-  document.body.appendChild(a);a.click();a.remove();
-  setTimeout(function(){URL.revokeObjectURL(a.href)},1000);
-  toast('已导出 JSON');
-}
-function importErrorModal(errors){
 
-  openModal('<div class="modalBody"><h3>上传失败，草稿未改动</h3>'
-    +'<ul class="changes">'+errors.map(function(e){return '<li>'+esc(e)+'</li>'}).join('')+'</ul></div>'
-    +'<div class="modalActs"><button class="btn primary" onclick="closeModal()">知道了</button></div>');
-}
-function coerceImportValue(id,v,errors,at){
-  if(id==='plotCrops'){
-   if(!Array.isArray(v)||v.some(x=>!x||!fieldMap.some(p=>p.code===x.plot)||(x.crop!==''&&!mapCrops.includes(x.crop)))){errors.push('地块与作物需要有效的 plot 和 crop');return}
-   return v.map(({plot,crop})=>({plot,crop}))
-  }
-  if(tests.includes(id)){
-   if(typeof v==='string'||(Array.isArray(v)&&v.every(r=>r&&typeof r==='object'&&!Array.isArray(r))))return testRows(id,v)
-   errors.push(at+'：应为记录数组');return
-  }
-  var f=FIELD[id];
-  if(NUM_KINDS[f.type]){
-    if(v===null||v==='')return '';
-    if(typeof v!=='number'&&typeof v!=='string'){
-      errors.push(at+'：应为数字或 null（空值）');return undefined}
-    var p=parseNumeric(v,f.type);
-    if(!p.ok){errors.push(at+'：值「'+v+'」不符合'+f.label+'格式');return undefined}
-    return p.canonical;
-  }
-  if(f.type==='select'){
-    if(f.extra.indexOf(v)>=0)return v;
-    errors.push(at+'：应为「'+f.extra.join(' / ')+'」');return undefined;
-  }
-  if(f.type==='text'||f.type==='area'){
-    if(v===null)return '';
-    if(typeof v==='string')return v;
-    errors.push(at+'：应为字符串');return undefined;
-  }
-  if(f.type==='honors'){
-    if(typeof v==='string')return parseHonors(v);
-    if(Array.isArray(v)&&v.every(function(s){return typeof s==='string'}))return parseHonors(v);
-    errors.push(at+'：应为字符串数组');return undefined;
-  }
-  if(f.type==='gantt'){
-    if(typeof v==='string')return parseGantt(v);
-    if(Array.isArray(v)&&v.every(function(s){return s&&typeof s==='object'&&typeof s.stage==='string'
-      &&Number(s.start)>=1&&Number(s.start)<=12&&Number(s.end)>=1&&Number(s.end)<=12}))
-      return v.map(function(s){return {stage:s.stage,start:Number(s.start),end:Number(s.end)}});
-    errors.push(at+'：应为 [{stage,start,end}] 数组，月份 1–12');return undefined;
-  }
-  if(f.type==='varieties'){
-    if(Array.isArray(v)&&v.every(function(x){return x&&typeof x==='object'&&typeof x.name==='string'
-      &&(typeof x.yield==='number'||typeof x.yield==='string')})){
-      var bad=v.some(function(x){return !parseNumeric(x.yield,'int').ok||parseNumeric(x.yield,'int').empty});
-      if(bad){errors.push(at+'：亩产应为整数');return undefined}
-      return v.map(function(x){return {name:x.name,yield:parseNumeric(x.yield,'int').canonical,days:String(x.days??'')}});
-    }
-    errors.push(at+'：应为 [{name,yield}] 数组');return undefined;
-  }
-  if(f.type==='invest'){
-    if(Array.isArray(v)&&v.every(function(x){return x&&typeof x==='object'&&('year' in x)&&('value' in x)})){
-      var bad2=v.some(function(x){
-        var py=parseNumeric(x.year,'year'),pv=parseNumeric(x.value,'pct1');
-        return !py.ok||py.empty||!pv.ok||pv.empty});
-      if(bad2){errors.push(at+'：年份应为四位、强度应在 0–100');return undefined}
-      return v.map(function(x){return {year:String(x.year),value:parseNumeric(x.value,'pct1').canonical}});
-    }
-    errors.push(at+'：应为 [{year,value}] 数组');return undefined;
-  }
-  return undefined;
-}
-function validateImport(root){
-  var errors=[],items=[];
-  if(!root||typeof root!=='object'||Array.isArray(root))
-    return {errors:['根节点应为 JSON 对象']};
-  if(root.schemaVersion!=null&&![1,2,3,4,5,6,7].includes(root.schemaVersion))
-    errors.push('schemaVersion：不支持的版本「'+root.schemaVersion+'」');
-  if(Array.isArray(root.fields)){
-    root.fields.forEach(function(item,i){
-      if(!item||typeof item!=='object'||Array.isArray(item)){errors.push('fields['+i+']：应为对象');return}
-      if(typeof item.key!=='string'||!item.key){errors.push('fields['+i+'].key：缺少指标 key');return}
-      if(!Object.prototype.hasOwnProperty.call(item,'value')){errors.push(item.key+'：缺少 value');return}
-      items.push({key:item.key,value:item.value,at:item.key});
-    });
-  }else if(root.fields!=null){
-    errors.push('fields：应为数组');
-  }else{
-    /* 扁平写法：{"promoArea":30,"honors":[...]} */
-    Object.keys(root).forEach(function(k){
-      if(k==='devices'||k==='schemaVersion'||k==='template'||k==='version'||k==='exportedAt'||k==='_说明')return;
-      items.push({key:k,value:root[k],at:k});
-    });
-    if(!items.length&&!Array.isArray(root.devices))
-      errors.push('没有可导入的字段：写 fields 数组，或直接写 {"promoArea":30}');
-  }
-  var candidate=clone(state.draft),seen={},ignoredDerived=0;
-  var legacyVars={},legacyInvest={};
-  items.forEach(function(it){
-    var key=it.key==='bindings'?'plotCrops':it.key;
-    if(seen[key]){errors.push(key+'：重复');return}
-    seen[key]=1;
-    var vm=/^var([1-4])(Name|Yield)$/.exec(key);
-    if(vm){legacyVars[key]=it.value;return}
-    var im=/^invest(20\d{2})$/.exec(key);
-    if(im){legacyInvest[im[1]]=it.value;return}
-    if(DERIVED_IDS[key]){ignoredDerived++;return}
-    if(!FIELD[key]){errors.push(key+'：未知指标 key');return}
-    var v=coerceImportValue(key,it.value,errors,it.at);
-    if(v!==undefined&&key==='plotCrops'){
-      const keys=new Set(v.map(r=>r.plot))
-      const keep=it.key==='bindings'?[]:candidate.plotCrops.v.filter(r=>!keys.has(r.plot))
-      candidate.plotCrops.v=plotRows([...keep,...v])
-    }else if(v!==undefined)candidate[key].v=v;
-  });
-  if(Object.keys(legacyVars).length&&!seen.varieties){
-    var vars=clone(val(candidate,'varieties'));
-    for(var j=1;j<=4;j++){
-      if(!vars[j-1])vars[j-1]={name:'',yield:''};
-      if('var'+j+'Name' in legacyVars)vars[j-1].name=String(legacyVars['var'+j+'Name']||'');
-      if('var'+j+'Yield' in legacyVars){
-        var p=parseNumeric(legacyVars['var'+j+'Yield'],'int');
-        if(p.ok)vars[j-1].yield=p.canonical;
-        else errors.push('var'+j+'Yield：亩产应为整数');
-      }
-    }
-    candidate.varieties.v=vars.filter(function(x){return x.name||x.yield});
-  }
-  if(Object.keys(legacyInvest).length&&!seen.invest){
-    var inv=clone(val(candidate,'invest'));
-    Object.keys(legacyInvest).forEach(function(y){
-      var p=parseNumeric(legacyInvest[y],'pct1');
-      if(!p.ok){errors.push('invest'+y+'：强度应在 0–100');return}
-      var row=inv.filter(function(x){return x.year===y})[0];
-      if(row)row.value=p.canonical;else inv.push({year:y,value:p.canonical});
-    });
-    candidate.invest.v=inv.sort(function(a,b){return a.year.localeCompare(b.year)});
-  }
-  if(root.devices!=null){
-    if(!Array.isArray(root.devices))errors.push('devices：应为数组');
-    else{
-      var names=Object.create(null),deviceIds=new Set()
-      root.devices.forEach(function(dv,i){
-        var at='devices['+i+']';
-        if(!dv||typeof dv!=='object'||Array.isArray(dv)){errors.push(at+'：应为对象');return}
-        if(typeof dv.name!=='string'||!dv.name.trim())errors.push(at+'.name：设备名称不能为空');
-        else if(names[dv.name])errors.push(at+'.name：设备名称重复「'+dv.name+'」');
-        else names[dv.name]=1;
-        if(typeof dv.type!=='string'||!dv.type.trim())errors.push(at+'.type：设备类型不能为空');
-        const id=String(dv.id??'').trim()
-        if(id&&deviceIds.has(id))errors.push(at+'：编号重复')
-        if(id)deviceIds.add(id)
-        if(dv.plot!=null&&!fieldMap.some(p=>p.code===dv.plot))errors.push(at+'：地块编号无效')
-        if(dv.visible!=null&&typeof dv.visible!=='boolean')errors.push(at+'：展示状态必须为布尔值')
-        if(root.schemaVersion>=4&&!id)errors.push(at+'：缺少设备编号')
-        if(dv.positionMode!=null&&!['auto','manual'].includes(dv.positionMode))errors.push(at+'：位置模式应为 auto 或 manual')
-        if((dv.positionMode==='manual'||dv.longitude!=null||dv.latitude!=null)&&!geo.pair(dv))errors.push(at+'：请检查经纬度')
-        if(dv.positionMode==='auto'&&(dv.longitude!=null||dv.latitude!=null))errors.push(at+'：手动输入经纬度时请将 positionMode 改为 manual')
-        if((dv.x!=null||dv.y!=null)&&!validPoint(fieldMap.find(p=>p.code===dv.plot),dv.x,dv.y))errors.push(at+'：旧版位置无效')
-      });
-      if(!errors.length)candidate.__devices=root.devices.map((dv,i)=>cleanDevice(dv,i));
 
-    }
-  }
-  for(const id of tests)if(seen[id]||seen.varieties){
-    const error=testError(candidate,id)
-    if(error)errors.push(FIELD[id].label+'：'+error)
-  }
-  if(errors.length)return {errors:errors};
-  syncDerived(candidate);
-  return {errors:[],candidate:candidate,ignoredDerived:ignoredDerived,fieldCount:items.length};
-}
-function importJSONFile(input){
- const file=input.files?.[0]
- input.value=''
- if(!file)return
- const reader=new FileReader()
- reader.onload=()=>{
-  let root,res
-  try{root=JSON.parse(String(reader.result).replace(/^\uFEFF/,''))}
-  catch{importErrorModal(['JSON 格式有误，请检查文件内容。']);return}
-  try{res=validateImport(root)}catch{importErrorModal(['文件结构不符合模板，请下载最新模板后重试。']);return}
-  if(res.errors.length){importErrorModal(res.errors);return}
-  const diff=diffData(state.draft,res.candidate)
-  if(!diff.length){showView('edit');renderForm();renderPreview();toast('文件内容与当前草稿一致');return}
-  const old=state.draft
-  state={...state,draft:res.candidate}
-  lastUpload={rev:state.rev,old}
-  unsaved=true
-  showView('edit');renderStatus()
-  const first=diff[0],region=first.region
-  selectRegion(region)
-  if(first.id==='__devices')$('zoomBox').querySelector('[data-layer="1"]:not(.chosen)')?.click()
-  if(first.id==='plotCrops'){
-   const code=first.label.split(' ').at(-1)
-   plotPager.zone=code[0];plotPager.page=Math.floor((Number(code.slice(1))-1)/8)
-   renderForm()
-   $('zoomBox').querySelector('[data-layer="0"]:not(.chosen)')?.click()
-  }
-  const el=$('field-'+first.id)
-  if(el){
-   if(el.getBoundingClientRect().top>innerHeight-85)el.scrollIntoView({block:'center'})
-   el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1450)
-  }
-  toast('已回填 '+diff.length+' 处，请点保存')
- }
- reader.onerror=()=>importErrorModal(['文件读取失败，请重新选择'])
- reader.readAsText(file)
-}
-function undoUpload(){
- if(!lastUpload||lastUpload.rev!==state.rev)return
- state={...state,draft:lastUpload.old};unsaved=true
- lastUpload=null
- renderStatus();renderForm();renderPreview();toast('已恢复上传前的草稿')
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* ================= 初始化 ================= */
 if(isDisplay)startLive()
@@ -3409,7 +3409,7 @@ else{
 .annLayer .ruleBody>strong{display:block;color:#234d83;margin-top:12px}
 .annLayer .annCard .ruleBody{grid-column:1/-1;padding:0 3px}
 .annLayer .annCommon .rulePoints{margin-bottom:14px}
-.annLayer .annCommon .sequence span{min-width:0}
+
 </style>
 <style>body.annotating{--rail:clamp(310px,25vw,410px);padding-right:var(--rail)}
 body.annotating .app{grid-template-columns:minmax(0,1fr)}
@@ -3456,12 +3456,12 @@ box-sizing:border-box!important;width:24px!important;height:24px!important;min-w
 .annCommon>div{padding:0 12px 8px}
 .annCommon strong{display:block;margin-top:12px}
 .annCommon p{margin:6px 0 12px;line-height:1.75}
-.sequence{display:flex;align-items:center;justify-content:space-between;gap:3px;margin:7px 0;flex-wrap:wrap;color:#275db1;font-size:12px}
-.sequence span{border:1px solid #c6dafa;border-radius:4px;background:white;padding:5px 3px;flex:1;text-align:center}
+
+
 
 .annLayer .annCommon{padding-top:1px;margin:12px 3px 3px}
-.annLayer .annCommon .sequence{display:flex;flex-wrap:nowrap;align-items:center;gap:2px}
-.annLayer .annCommon .sequence span{padding:5px 1px;line-height:1.45}
+
+
 .verTable .exampleOnly td{background:#f2f7ff;border-top:1px dashed #b6ccea;color:#385475}
 </style>
 <script>(()=>{
@@ -3489,39 +3489,39 @@ function rulePoints(text){
 }
 function pageIntro(h,title){
 const pages={
-versions:['只展示正式推送过的版本，按版本号倒序排列。引用历史版本只更新草稿，不直接切换大屏。推送成功后新增版本，原版本保留。','预览|引用此版|核对草稿|整体推送'],
-enterprise:['名称、简介和主营业务去空格后不能为空。成立年份为 1900 至 2100 的四位数，注册资本为非负整数。荣誉至少一条，空行会阻止推送。','填写资料|整理荣誉|预览概况'],
-top:['引用项只读，由来源模块重新计算。试验田面积、在研品系为非负整数。本年国审不得超过国审总数。成果转化收入可空，填写时为非负整数。','填写本页|核对来源|预览汇总'],
-breed:['数量必填且为非负整数。授权数大于申请数时禁止推送。国审或省审修改后，重新计算审定合计并同步综合统计。','录入数量|核对合计|查看漏斗'],
-quality:['制种面积为非负整数，产量非负，纯度和发芽率范围为 0 至 100。产量和两项百分数四舍五入至一位小数。四项均需填写。','填写产量|核对单产|录入质量'],
-jobs:['三项均必填，只接受 0 至 100 的整数。空值、小数或超限均提示字段错误并禁止推送。0 表示未开展，不将空值自动转为 0。','选择工序|填完成率|核对进度'],
-map:['仅接受已有地块和可选作物。设备编号、名称不可为空或重复。手动定位须有有效经纬度。展示设置随版本推送，实时上报不写入版本。','分配作物|配置设备|核对地图'],
-gantt:['每种作物至少保留一个阶段。阶段名去空格后不能为空。开始月和结束月均为 1 至 12，起止月均计入时间条。','选作物|填起止月|核对时间条'],
-resource:['五类数量和核心份数均为必填非负整数。核心份数超过五类合计时阻止推送。修改任一分类后重算总量和占比。','分项录入|核对总量|查看占比'],
-variety:['至少一个品种，名称去空格后非空且唯一。亩产、对照亩产为非负整数。生育期可空，填写时为正整数。每张检测表内品种与项目组合不可重复。','维护品种|填写对照|关联检测'],
-support:['人数与机构数为非负整数。国家级平台数不得超过合作机构数。投入至少一年，年份为 1900 至 2100 且不可重复，强度为 0 至 100，保留一位小数。','填写结构|补充年度|核对明细']
+versions:['只展示正式推送过的版本，按版本号倒序排列。引用历史版本只更新草稿，不直接切换大屏。推送成功后新增版本，原版本保留。'],
+enterprise:['名称、简介和主营业务去空格后不能为空。成立年份为 1900 至 2100 的四位数，注册资本为非负整数。荣誉至少一条，空行会阻止推送。'],
+top:['引用项只读，由来源模块重新计算。试验田面积、在研品系为非负整数。本年国审不得超过国审总数。成果转化收入可空，填写时为非负整数。'],
+breed:['数量必填且为非负整数。授权数大于申请数时禁止推送。国审或省审修改后，重新计算审定合计并同步综合统计。'],
+quality:['制种面积为非负整数，产量非负，纯度和发芽率范围为 0 至 100。产量和两项百分数四舍五入至一位小数。四项均需填写。'],
+jobs:['三项均必填，只接受 0 至 100 的整数。空值、小数或超限均提示字段错误并禁止推送。0 表示未开展，不将空值自动转为 0。'],
+map:['仅接受已有地块和可选作物。设备编号、名称不可为空或重复。手动定位须有有效经纬度。展示设置随版本推送，实时上报不写入版本。'],
+gantt:['每种作物至少保留一个阶段。阶段名去空格后不能为空。开始月和结束月均为 1 至 12，起止月均计入时间条。'],
+resource:['五类数量和核心份数均为必填非负整数。核心份数超过五类合计时阻止推送。修改任一分类后重算总量和占比。'],
+variety:['至少一个品种，名称去空格后非空且唯一。亩产、对照亩产为非负整数。生育期可空，填写时为正整数。每张检测表内品种与项目组合不可重复。'],
+support:['人数与机构数为非负整数。国家级平台数不得超过合作机构数。投入至少一年，年份为 1900 至 2100 且不可重复，强度为 0 至 100，保留一位小数。']
 }
 let r=pages[curView==='versions'?'versions':curRegion]
 if(h!==document.body){
  r=[
 
 
- [/选择设备|编辑设备/,['只配置设备展示和定位，不在此录入监测值。保存到草稿后还需要整版推送。','核对设备|选择定位|写入草稿']],
- [/设备数据源/,['定位、监测和视频通过设备编号匹配。连接失败时保留原来源。','填来源|校验连接|保存设置']],
- [/推送/,['按整份配置检查，不按单一模块推送。有错误时禁用确认按钮，选填项留空不提示，取消保留草稿。','核对差异|发布检查|确认推送']],
- [/引用/,['仅替换配置草稿。取消保留原草稿，确认后回显选中版本。','选择历史版|确认引用|核对草稿']],
- [/撤销/,['撤销范围是整份草稿。已展示的大屏保持不变。','核对范围|确认撤销|还原草稿']],
- [/移除/,['移除本大屏中的关联，不删除平台设备。','核对设备|确认移除|更新草稿']],
- [/复制/,['复制只影响草稿，当前展示版本保持不变。','保留草稿|载入所选版']],
- [/上传失败/,['文件检查未通过时不回填任何字段。','核对错误|修改文件|重新上传']],
- [/物联网设备/,['筛选只影响当前列表，不改变后台设备开关。','筛选状态|选择设备|查看上报']],
- [/无人机|摄像头/,['画面与连接状态以最近上报为准，离线时不提供实时视频。','核对状态|查看画面|关闭返回']],
- [/企业概况/,['企业信息、主营业务和荣誉来自同一份配置，预览中只读。','查看资料|核对荣誉|返回']],
- [/品种/,['按所选版本核对参试品种及其关联检测记录。','对比亩产|核对鉴定|查看检测']],
- [/科研/,['科研明细按当前预览版本展示，不在弹窗内修改。','查看投入|核对人员|查看平台']]
- ].find(([p])=>p.test(title))?.[1]||['预览中可查看地图及各项明细，不改变草稿和展示版。','查看内容|核对明细|返回']
+ [/选择设备|编辑设备/,['只配置设备展示和定位，不在此录入监测值。保存到草稿后还需要整版推送。']],
+ [/设备数据源/,['定位、监测和视频通过设备编号匹配。连接失败时保留原来源。']],
+ [/推送/,['按整份配置检查，不按单一模块推送。有错误时禁用确认按钮，选填项留空不提示，取消保留草稿。']],
+ [/引用/,['仅替换配置草稿。取消保留原草稿，确认后回显选中版本。']],
+ [/撤销/,['撤销范围是整份草稿。已展示的大屏保持不变。']],
+ [/移除/,['移除本大屏中的关联，不删除平台设备。']],
+ [/复制/,['复制只影响草稿，当前展示版本保持不变。']],
+
+ [/物联网设备/,['筛选只影响当前列表，不改变后台设备开关。']],
+ [/无人机|摄像头/,['画面与连接状态以最近上报为准，离线时不提供实时视频。']],
+ [/企业概况/,['企业信息、主营业务和荣誉来自同一份配置，预览中只读。']],
+ [/品种/,['按所选版本核对参试品种及其关联检测记录。']],
+ [/科研/,['科研明细按当前预览版本展示，不在弹窗内修改。']]
+ ].find(([p])=>p.test(title))?.[1]||['预览中可查看地图及各项明细，不改变草稿和展示版。']
 }
-return '<section class="annCommon"><div><strong>'+(h===document.body?'本页公共规则':'弹窗规则')+'</strong>'+rulePoints(r[0])+'<strong>操作流程</strong><div class="sequence">'+r[1].split('|').map(s=>'<span>'+esc(s)+'</span>').join(' → ')+'</div></div></section>'
+return '<section class="annCommon"><div><strong>'+(h===document.body?'本页公共规则':'弹窗规则')+'</strong>'+rulePoints(r[0])+'</div></section>'
 }
 function build(h){
  let rows=[],title=''
@@ -3533,8 +3533,8 @@ function build(h){
  title='版本管理'
 
  add('[onclick="openDisplay()"]','打开大屏','另开窗口查看当前展示版。后台还没推送的修改不会出现在这里。')
- add('.verName','版本名称与导出','点击名称展开改动及导出入口。导出所选版本的完整配置，不使用当前草稿。')
- add('.verActs button','导出 JSON','下载当前展开行的版本快照，不改变展示版、草稿或版本号。')
+ add('.verName','版本改动','点击版本名称展开发布时记录的改前值和改后值。再次点击收起。初始版本没有上一版可供对比。')
+
  
  add('.tag.cur','展示中','同一时间只有一版生效。首次推送前列表为空，保存草稿不会增加版本。')
  add('[onclick^="viewVersion"]','预览','查看所选行的版本内容。关闭预览回到列表，不改变展示中版本。')
@@ -3551,67 +3551,68 @@ function build(h){
  }
  switch(curRegion){
  case 'enterprise':
- group('corpName corpStart corpCap','企业基础资料','企业名称、成立年份和注册资本一起显示在企业概况中，注册资本按表单单位填写。')
- group('corpIntro corpWork','企业介绍与主营业务','两段文字分别展示。点击大屏右上角的企业概况，可查看完整介绍。')
- group('honors','荣誉资质排序','每行一项荣誉。上下移动决定展示顺序，首行不能上移，末行不能下移。删除仅影响所选行。')
+ group('corpName corpStart corpCap','企业基础资料','企业名称必填，去除首尾空格后不能为空。成立年份必填，限 1900 至 2100 的四位数字。注册资本按万元填写，必填，限非负整数。')
+ group('corpIntro corpWork','企业介绍与主营业务','简介、主营业务分别必填。只输入空格或换行视为未填写。两项分别回显到企业概况。')
+ group('honors','荣誉资质排序','至少保留一条荣誉，空行必须补全或删除。排序按行保存，首行不可上移，末行不可下移。')
  break
  case 'top':
- group('fieldArea plots seedArea','试验田规模','在这里录入试验田面积。小区总数取自试验田分布，制种面积取自繁育与质量。')
- group('__resTotal varietyTotal inResearch','种业资源','五类种质合计得到资源总数，累计审定或登记品种来自育种研发。在研品系单独填写，不累加育种各阶段。')
- group('approved approvedYoY','新品种审定','国审和省审在育种研发中合计。本年国审单独填写，属于其中项，不再累加。')
- group('promoArea promoYoY income','推广及转化','填写推广面积、同比和成果转化收入。同比与上年同期比较，下降填负值。')
+ group('fieldArea plots seedArea','试验田规模','试验田面积按亩填写，必填，限非负整数。小区数和制种面积只读，分别从试验田分布、繁育与质量引用。')
+ group('__resTotal varietyTotal inResearch','种业资源','在研品系必填，限非负整数。种质总量取五类合计，累计审定或登记品种取育种研发，两项只读。')
+ group('approved approvedYoY','新品种审定','新品种审定自动合计国审和省审。本年国审必填，限非负整数，不得超过国审总数。')
+ group('promoArea promoYoY income','推广及转化','推广面积必填，单位万亩，不得为负。同比必填，允许负值。两项均保留一位小数，不输入单位或百分号。成果转化收入选填，按万元录入非负整数。')
  group('staffTotal partners natPlatforms','科研支撑','三项均从科研支撑带入，需在来源模块修改。国家级平台属于其中项。')
  break
  case 'breed':
- group('varietyTotal newThisYear','累计与本年新增','两个口径分别录入。累计数包含历年登记品种，不由本年新增反推。')
- group('approveNation approveProv','审定合计','国审加省审得到新品种审定数，自动同步到综合统计。')
- group('pipe1 pipe2 pipe3 pipe4 pipe5','育种阶段','从组合配制到生产试验，五个阶段各填本阶段数量，分别对应漏斗图的一层，不跨阶段加总。')
- group('rightApply rightGrant','品种权授权率','授权件数除以申请件数，换算成百分比。申请为零时不显示比例。')
+ group('varietyTotal newThisYear','累计与本年新增','累计数和本年新增分别必填，均为非负整数。独立录入，不用新增数反推累计数。')
+ group('approveNation approveProv','审定合计','国审、省审均为必填非负整数。两项有效时显示合计，缺失时显示“—”，不把缺失值当成零。')
+ group('pipe1 pipe2 pipe3 pipe4 pipe5','育种阶段','五个阶段分别必填，限非负整数。按阶段独立更新漏斗，不跨阶段相加。')
+ group('rightApply rightGrant','品种权授权率','申请与授权均为必填非负整数。授权数超过申请数时拦截推送。授权率为授权数除以申请数，申请为零不计算。')
  break
  case 'quality':
- group('seedArea seedYield','制种面积与产量','面积按亩、产量按吨填写。制种面积同步到综合统计。')
+ group('seedArea seedYield','制种面积与产量','面积以亩为单位，限非负整数。产量以吨为单位，不得为负，保留一位小数。两项均必填，面积同步到综合统计。')
  add('#field-seedYield input','单产换算','产量乘以 1000 再除以制种面积，得到公斤/亩。面积为零时不计算。')
- group('purity germination','种子质量','纯度和发芽率分别按百分数填写，各自展示，两项无需合计为 100%。')
+ group('purity germination','种子质量','纯度、发芽率均必填。直接输入 0 至 100 的数值，不带百分号，保留一位小数。两项独立校验。')
  break
  case 'jobs':
  group('jobSow jobTransplant jobHarvest','三项作业共用规则','播种、移栽、收获分别填 0 至 100 的完成比例，未开展填 0，留空会阻止推送，三项无需合计。')
  add('.previewHead','进度预览','三条进度分别对应各自工序。修改其中一项，只更新对应进度，不推算其他工序。')
  break
  case 'map':
- group('plots','试验小区总数','按台账填写，同步到综合统计。一个地块可含多个试验小区，不按地图地块数推算。')
- add('.wireZones','分区与作物','切换分区、翻页查找地块，逐行指定作物。核对地图中相应地块的颜色。')
+ group('plots','试验小区总数','必填，限非负整数。同步至综合统计，不按地图地块数反推。')
+ add('.wireZones','分区与作物','地块编号必须存在。作物从下拉列表选择，可保留未指定状态。切换分区不修改已选作物。')
  add('#batchCrop','批量指定作物','先勾选地块，再选作物并应用。表头全选只选本页，未选地块保留原值。')
  add('.sensorHead button','选择与编辑设备','只可选择尚未加入的设备。点击名称或编辑可修改展示名称与定位方式。无人机也在此配置。')
  add('.sensorGrid [role=switch]','展示与在线状态','关闭展示保留配置，推送后从地图和展示统计中移除。在线、离线由平台更新，与开关独立。')
  add('.sensorGrid .coordinate','设备点位联动','推送后点击无人机查看画面和飞行指标，点击摄像头看视频，其他监测设备显示小浮窗。')
  break
  case 'gantt':
- group('ganttRice ganttCorn ganttWheat ganttSoy','四类作物共用规则','在对应作物下逐行维护阶段名称、开始月和结束月。增删阶段只影响当前作物。')
- add('#field-ganttRice .addRow','月份范围','每个阶段按 1 至 12 月填写，起止月都计入。起止相同占一格，跨月时按结束月减开始月再加一计算。')
+ group('ganttRice ganttCorn ganttWheat ganttSoy','四类作物共用规则','每种作物至少一条阶段记录。阶段名去除首尾空格后不能为空，错误提示定位到行。')
+ add('#field-ganttRice .addRow','月份范围','开始月和结束月均从 1 至 12 月中选择，首尾都计入。同月占一格。结束月小于开始月时跨年，分别绘制至年末及从年初到结束月。')
  add('.previewHead','核对茬口安排','在预览中按作物逐行核对时间条及月份位置，检查是否漏填阶段。')
  break
  case 'resource':
- group('resRice resCorn resWheat resSoy resOther','按作物统计','水稻、玉米、小麦、大豆和其他种质分别按份填写。每份只归入一类。')
+ group('resRice resCorn resWheat resSoy resOther','按作物统计','每类按份填写，均为必填非负整数。未录入不能用 0 代替，实际没有库存时填 0。')
  add('.totalRow','保存总量和占比','五类份数相加，同步到综合统计。每类份数除以总量得到分类占比。')
- group('resCore','优异核心种质','核心种质已包含在总量中，不再相加。核心占比为核心份数除以总量。')
+ group('resCore','优异核心种质','必填，限非负整数。超过五类合计时禁止推送。核心份数已包含在总量中，不重复相加。')
  break
  case 'variety':
- group('varieties','品种与对照','逐行填写品种名、亩产和生育期。对照单独维护，增幅为亩产差值除以对照亩产。对照为零时不计算。')
- add('#field-varieties .addRow','品种关联','新增品种可供下方鉴定和检测选择。已有记录的品种需先改绑或移除关联记录，才能删除。')
- group('resistance qualityTest','鉴定与检测','先选择已有品种，再按项目分行填写。鉴定必须选择抗性等级，检测值必须是有效数字且单位不能为空。项目去空格后不可为空。')
+ group('varieties','品种与对照','至少一个品种，名称去除首尾空格后非空且唯一。品种亩产和对照亩产必填，限非负整数。品种生育期选填，填写时为正整数。对照生育期必填，限非负整数。')
+ add('#field-varieties .addRow','品种关联','品种改名时同步更新关联记录。已关联的品种须先改绑或移除鉴定、检测记录，再删除。')
+ group('resistance qualityTest','鉴定与检测','两表可不填，新增行须选择已有品种并填写项目。同一张表内，品种和项目组合不能重复。鉴定等级从列表选择。检测值接受正负整数或小数，不带单位；单位单独填写且不能为空。')
  break
  case 'support':
- group('eduPhd eduMaster eduBachelor eduOther','学历结构','每人按一个学历统计。四类人数合计得到科研人员总数，同步到综合统计。')
- group('partners natPlatforms','机构与平台','分别录入合作机构和其中国家级科研平台数，国家级数量不再重复计入。')
- group('invest','年度研发投入','每年一条投入强度百分比，按年份展示近期趋势。')
- group('molecular phenoScale phenoYear platformQual','智慧育种与资质','分别维护应用情况、平台规模、年度鉴定量和平台资质。打开科研明细核对完整内容。')
+ group('eduPhd eduMaster eduBachelor eduOther','学历结构','四类学历人数均必填，限非负整数。合计只读，任一人数修改后重新汇总并同步综合统计。')
+ group('partners natPlatforms','机构与平台','合作机构数、国家级平台数均为必填非负整数。国家级平台数不得超过合作机构数。')
+ group('invest','年度研发投入','至少保留一年。年份限 1900 至 2100 的四位数字，不可重复。投入强度必填，输入 0 至 100 的数字，保留一位小数。')
+ group('molecular phenoScale phenoYear platformQual','智慧育种与资质','以下四项选填。分子标记与基因编辑应用、年度表型鉴定量只接受非负整数。平台规模和平台资质按文本保存。')
  }
- add('.statusbar .jsonAct','导出 JSON','有未保存修改时提示先保存，不下载。通过后导出整份草稿，含版本标识、导出时间、全部指标和设备清单。当前模板为第 7 版。版本列表的导出只取选中版本。')
- add('.statusbar .jsonAct + .jsonAct','上传 JSON（导入）','一次选一个文件。接受模板版本 1 至 7，也兼容未标版本的旧格式。校验失败时列出错误，整份不回填。无差异时只提示，不产生新改动。导入成功后定位首处变化，刷新预览并标为未保存。')
- rows.at(-1).extra='按指标标识匹配，未提供的指标保留原值。普通列表整项替换。地块按编号合并，未提供的地块保留原值。自动合计忽略导入值，按明细重新计算。设备清单缺省则保留，提供则整表替换，空列表会清空设备。'
- add('#undoUpload','撤销这次上传','仅保留最近一次上传前的草稿。撤销会同时丢弃上传后手改的内容，恢复后仍需保存。保存成功后入口消失。')
+
+
+
+
  add('.statusbar .contentTitle','内容配置','有草稿时回显草稿，否则载入展示版。切换到版本管理前，未保存修改可保存、放弃或取消离开。')
- add('#saveDraftBtn','保存与整体推送','保存整份配置。有差异才生成或更新草稿，不更新大屏。未保存或与展示版无差异时不进入推送确认。推送成功后创建新版本并清除草稿状态。存在校验错误时禁止推送，选填项为空不拦截。')
+ add('#saveDraftBtn','保存草稿','允许暂存未填完或有格式错误的字段。保存后仅更新本地草稿，展示版不变。')
+ add('#pushTopBtn','整体推送','未保存时须先保存。字段错误在对应位置提示，点击发布检查中的错误可定位。存在错误时禁止确认推送，无改动时按钮置灰。')
  }else if(h.id==='modal'){
  title=q('h3',h)?.textContent||'操作确认'
 
@@ -3624,21 +3625,21 @@ function build(h){
  }else if(/引用/.test(title)){
  add('.modalActs .primary','确认引用','保存成功后跳转至内容配置，整份草稿替换为所选版本。取消或保存失败时保留原稿。')
  }else if(q('#sensorName',h)){
- add('#sensorPick,.deviceIdentity','设备来源','仅可选择未加入的设备。编号和类型来自平台，展示名称可另填，不能与已有设备重名。')
+ add('#sensorPick,.deviceIdentity','设备来源','必须选择已有设备，编号不可重复。展示名称限 100 个字符，去除首尾空格后不能为空，不能与其他设备重名。')
  add('.geoHead','定位方式','默认跟随平台经纬度，适合移动无人机。手动定位后使用固定坐标，切回跟随后恢复平台位置。')
- add('.geoFields','位置校验','手动定位须成对填写有效经纬度。坐标缺失或超出地图范围时不落点。')
+ add('.geoFields','位置校验','手动定位须同时填写经纬度，接受带正负号的十进制数字。经度范围为 −180 至 180，纬度为 −90 至 90，含边界。无效时不保存，坐标有效但超出地图范围时不落点。')
  add('.geoVisible','展示与移除','关闭开关保留配置；移除需再次确认，只从本大屏移除，平台设备仍保留。')
- add('#sensorSave','保存到草稿','校验通过后写入编辑中的草稿，仍需在页面保存并整体推送。')
+ add('#sensorSave','保存到草稿','设备校验失败时弹窗保留输入并显示原因。通过后更新编辑页和地图预览，仍需保存草稿、整体推送。')
  }else if(q('.pushSummary',h)){
  add('.pushSummary','核对整版改动','对照当前大屏检查全部模块。即使只修改了一项，也会整版推送。')
- add('#memo','版本名称','选填，最多 50 字。留空时用版本号识别。')
+ add('#memo','版本名称','选填，最多 50 个字符。保存时去除首尾空格，全空白时使用系统版本号。')
  add('.pushCols > div:last-child h4','发布校验','必填缺失、格式错误、关联失效或数量超限时禁止确认。点击错误关闭弹窗并定位字段，修正保存后重新检查。选填项留空不报错，已填写的内容仍需校验。')
  add('.modalActs .primary','确认推送',/重新/.test(title)?'切换展示版本并保留草稿。':'确认后新增一版并更新大屏。取消则保留草稿。')
  }else if(/研发说明/.test(title)){add('h3','弹窗与异常','按触发条件逐项操作，核对提示和处理后的草稿及大屏状态。')}else if(/数据源/.test(title)){
- add('input','设备来源','按设备编号匹配设备位置、状态、监测数据和视频。')
- add('.modalActs .primary','验证来源','连接失败时保留原来源。通过后按页面提示保存并推送。')
+ add('input','设备来源','选择物联网接口时必须填写完整的 HTTP 或 HTTPS 地址。地址不能包含用户名或密码。')
+ add('.modalActs .primary','验证来源','地址格式错误时保留弹窗和原设置。格式通过后先回填编辑页，保存草稿并推送后生效。格式通过不代表接口可用。')
  }else{
- const action=/恢复/.test(title)?'确认后所选版本成为唯一展示版，不新增版本。取消后维持原展示版。':/移除/.test(title)?'从草稿移除，不删除平台设备。保存并推送后大屏才移除点位。':/撤销/.test(title)?'放弃全部模块的草稿修改，恢复到当前展示版。':/复制/.test(title)?'先保留草稿快照，再载入所选版本，不直接更新大屏。':'文件读取、格式或字段校验任一失败即拒绝整份导入。列出错误项，保留原草稿、预览和展示版本，可修正后重选同一文件。'
+ const action=/恢复/.test(title)?'确认后所选版本成为唯一展示版，不新增版本。取消后维持原展示版。':/移除/.test(title)?'从草稿移除，不删除平台设备。保存并推送后大屏才移除点位。':/撤销/.test(title)?'放弃全部模块的草稿修改，恢复到当前展示版。':/复制/.test(title)?'先保留草稿快照，再载入所选版本，不直接更新大屏。':'取消时保持原有内容。'
  add(q('.changes',h)||q('.modalActs .primary',h)||q('h3',h),title,action)
  }
  }else{
@@ -3687,10 +3688,10 @@ function update(){
  layer=document.createElement('div');layer.className='annLayer'
  layer.innerHTML='<aside class="annSide"><div class="annTop"><small>交互标注 · '+rows.length+' 项</small><button type="button">关闭标注</button></div><strong>'+esc(title)+'</strong><div class="annList"></div></aside><div class="annRing"></div>'
  q('.annTop button',layer).onclick=()=>set(false)
- rows.forEach(({t,d,extra},i)=>{
+ rows.forEach(({t,d},i)=>{
  const card=document.createElement('button'),pin=document.createElement('button')
  card.className='annCard';pin.className='annPin'
- card.innerHTML='<b>'+(i+1)+'</b><strong>'+esc(t)+'</strong><span class="ruleBody">'+rulePoints(d)+(extra?'<strong>覆盖规则</strong>'+rulePoints(extra):'')+'</span>'
+ card.innerHTML='<b>'+(i+1)+'</b><strong>'+esc(t)+'</strong><span class="ruleBody">'+rulePoints(d)+'</span>'
  pin.textContent=i+1;pin.title=t;pin.setAttribute('aria-label','标注 '+(i+1)+' '+t)
  for(const b of [pin,card]){b.type='button';b.dataset.num=i;b.classList.toggle('picked',t===chosen);b.onclick=e=>{e.stopPropagation();mark(i,b===pin)}}
  q('.annList',layer).append(card);layer.append(pin)
