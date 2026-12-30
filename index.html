@@ -1087,7 +1087,7 @@ function wireTable(){
  const table=$('plotTable'),body=table.querySelector('tbody'),selected=new Set()
  const rows=()=>state.draft.plotCrops.v
  function page(){
-  selected.clear()
+  selected.clear();$('batchCrop').value=''
   const list=fieldMap.filter(p=>p.code[0]===plotPager.zone),n=Math.ceil(list.length/8),i=plotPager.page
   const codes=list.slice(i*8,i*8+8).map(p=>p.code)
   table.querySelectorAll('[data-area]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.area===plotPager.zone)))
@@ -1102,7 +1102,7 @@ function wireTable(){
  }
  function setCrop(codes,crop){
   const before=rows()
-  const next=plotRows([...before.filter(r=>!codes.includes(r.plot)),...(crop?codes.map(plot=>({plot,crop})):[])])
+  const next=plotRows([...before.filter(r=>!codes.includes(r.plot)),...codes.map(plot=>({plot,crop}))])
   if(!plotDiff(before,next).length)return
   state.draft.plotCrops.v=next;markChanged('plotCrops')
   const layer=$('zoomBox').querySelector('[data-layer="0"]')
@@ -1753,6 +1753,9 @@ var F=[
  ['corpIntro','enterprise','企业简介','集团旗下全资种业子公司，集育种、繁育与推广于一体。','','area','一句话介绍企业定位'],
  ['corpWork','enterprise','主营业务','主营农作物新品种选育、种子繁育加工和示范推广。建有标准化试验田，是区域重要的种业科研与良种供应基地。','','area','主营业务范围'],
  ['honors','enterprise','荣誉资质',['国家级种业阵型企业','全国 AAAA 级种子企业','省级农业产业化龙头企业','省科技进步一等奖 3 次'],'','honors'],
+ ['areaGain','top','试验田面积季增','320','亩','signedInt',''],
+ ['monthlyStock','top','种质资源月入库','180','份','int',''],
+ ['lineGain','top','在研品系月增','12','个','signedInt',''],
  ['fieldArea','top','试验田面积','12580','亩','int','12,580'],
  ['varietyTotal','breed','累计审定或登记品种','86','个','int','86'],
  ['inResearch','top','在研品系','245','个','int','245'],
@@ -1808,7 +1811,7 @@ var F=[
  ['platformQual','support','科研平台资质','','','area','平台资质，如：省级工程技术研究中心']
 ];
 var FIELD={};F.forEach(function(f){FIELD[f[0]]={id:f[0],region:f[1],label:f[2],init:f[3],unit:f[4],type:f[5],extra:f[6]||null}});
-var NUM_KINDS={int:1,dec1:1,pct0:1,pct1:1,yoy1:1,year:1};
+var NUM_KINDS={signedInt:1,int:1,dec1:1,pct0:1,pct1:1,yoy1:1,year:1};
 var DERIVED_IDS={approved:1,staffTotal:1};
 var TOP_GROUPS=[
  {name:'试验田规模',items:[['fieldArea',1],['plots',0],['seedArea',0]]},
@@ -1824,7 +1827,7 @@ var PENDING_GROUPS=[
  ['表型鉴定平台',['phenoScale','phenoYear']],
  ['科研平台资质',['platformQual']]
 ];
-var PENDING_IDS={};
+var PENDING_IDS={areaGain:1,monthlyStock:1,lineGain:1};
 PENDING_GROUPS.forEach(function(g){g[1].forEach(function(id){PENDING_IDS[id]=1})});
 var DEV_TYPES=['墒情监测仪','虫情监测仪','气象站','摄像头','其他'];
 var INIT_DEVICES=[
@@ -1851,24 +1854,25 @@ function regionName(id){var r=REGIONS.filter(function(x){return x.id===id})[0];r
    拒绝字母、多余小数点；千分位逗号规范化；按类型定小数位与范围。 */
 function parseNumeric(raw,kind){
   var s=String(raw==null?'':raw).trim()
-    .replace(/[，]/g,',').replace(/[。]/g,'.').replace(/[＋]/g,'+').replace(/[－−]/g,'-').replace(/\s+/g,'');
+    .replace(/[，]/g,',').replace(/[。]/g,'.').replace(/[＋]/g,'+').replace(/[－−]/g,'-');
   if(s==='')return {ok:true,empty:true,canonical:'',value:null};
   var body=s.replace(/,/g,'');
   if(!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(body))return {ok:false};
   if(s.indexOf(',')>=0&&!/^[+-]?\d{1,3}(,\d{3})+(\.\d*)?$/.test(s))return {ok:false};
   var n=Number(body);
   if(!isFinite(n))return {ok:false};
-  if(kind==='int'||kind==='pct0'){
-    if(!Number.isInteger(n))return {ok:false,why:'int'};
+  if(kind==='int'||kind==='pct0'||kind==='signedInt'){
+    if(body.includes('.')||!Number.isSafeInteger(n))return {ok:false,why:'int'};
   }
   if(kind==='year'){
-    if(!/^\d{4}$/.test(body)||n<1900||n>2100)return {ok:false,why:'year'};
+    if(s!==body||!/^\d{4}$/.test(body)||n<1900||n>2100)return {ok:false,why:'year'};
     return {ok:true,canonical:String(n),value:n};
   }
   if(kind==='int'||kind==='dec1'){if(n<0)return {ok:false,why:'min0'}}
+  if(kind==='yoy1'&&n< -100)return {ok:false,why:'yoy'};
   if(kind==='pct0'||kind==='pct1'){if(n<0||n>100)return {ok:false,why:'pct'}}
   var dec=(kind==='dec1'||kind==='pct1'||kind==='yoy1')?1:0;
-  var rounded=Number(n.toFixed(dec));
+  var rounded=dec?Number(n.toLocaleString('en-US',{useGrouping:false,maximumFractionDigits:1})):n;
   return {ok:true,canonical:String(rounded),value:rounded};
 }
 function num(data,id){
@@ -1997,7 +2001,7 @@ function initialData(simulated=true){
 }
 function derived(data){
   var crops=['resRice','resCorn','resWheat','resSoy','resOther'].map(function(id){return num(data,id)||0});
-  var resTotal=crops.reduce(function(a,b){return a+b},0);
+  var resTotal=sumFields(data,['resRice','resCorn','resWheat','resSoy','resOther']);
   var core=num(data,'resCore');
   var apply=num(data,'rightApply'),grant=num(data,'rightGrant');
   var seedArea=num(data,'seedArea'),seedYield=num(data,'seedYield');
@@ -2216,7 +2220,7 @@ var SUBHEADS={
 };
 var TOP_READONLY={plots:'map',varietyTotal:'breed',seedArea:'quality',partners:'support',natPlatforms:'support'};
 function regionFields(id){
-  if(id==='top')return ['fieldArea','plots','seedArea','__resTotal','varietyTotal','inResearch','approved','approvedYoY','promoArea','promoYoY','income','staffTotal','partners','natPlatforms'];
+  if(id==='top')return ['fieldArea','areaGain','plots','seedArea','__resTotal','monthlyStock','varietyTotal','inResearch','lineGain','approved','approvedYoY','promoArea','promoYoY','income','staffTotal','partners','natPlatforms'];
   if(id==='map')return ['plots','plotCrops'];
   if(id==='gantt')return ["ganttRice","ganttCorn","ganttWheat","ganttSoy"];
 
@@ -2266,12 +2270,13 @@ function numericError(id){
   var f=FIELD[id],raw=String(val(state.draft,id)==null?'':val(state.draft,id));
   var p=parseNumeric(raw,f.type);
   if(p.empty)return PENDING_IDS[id]?'':'未填';
-  if(p.ok)return '';
+  if(p.ok)return id==='varCtrlDays'&&p.value<1?'应为正整数':'';
   var ex='';
-  if(p.why==='int')return '应为整数'+ex;
+  if(p.why==='yoy')return '同比不能低于 −100%';
+  if(p.why==='int')return '请输入整数，不含小数点';
   if(p.why==='min0')return '不能小于 0'+ex;
   if(p.why==='pct')return '应在 0–100'+ex;
-  if(p.why==='year')return '应为四位年份'+ex;
+  if(p.why==='year')return '请输入 1900 至 2100 的四位年份'+ex;
   return '格式不对'+ex;
 }
 function sumFields(d,ids){const a=ids.map(k=>num(d,k));return a.includes(null)?null:Math.round(a.reduce((x,y)=>x+y,0)*10)/10}
@@ -2284,11 +2289,21 @@ function fieldError(id){
     var e=numericError(id);if(e)return e;
   }else if(f.type==='text'||f.type==='area'){
     if(String(v||'').trim()===''&&!PENDING_IDS[id])return '未填';
+    const limit={corpName:100,corpIntro:1000,corpWork:500}[id]
+    if(limit&&String(v).trim().length>limit)return '不能超过 '+limit+' 个字符'
   }else if(f.type==='honors'){
     if(!v.length)return '至少填 1 条荣誉';
+    if(v.some(x=>String(x).trim().length>100))return '单条荣誉不能超过 100 个字符';
     if(v.some(function(s){return !String(s).trim()}))return '有空的荣誉行，填好或删除';
   }else if(f.type==='gantt'){
     if(!v.length)return '至少填 1 个阶段';
+    const entries=new Set()
+    for(const [i,row] of v.entries()){
+     if(![row.start,row.end].every(m=>Number.isInteger(m)&&m>=1&&m<=12))return '第 '+(i+1)+' 行月份应为 1 至 12'
+     const signature=JSON.stringify([String(row.stage).trim(),row.start,row.end])
+     if(entries.has(signature))return '第 '+(i+1)+' 行阶段名称和起止月重复'
+     entries.add(signature)
+    }
     for(var j=0;j<v.length;j++)if(!String(v[j].stage).trim())return '第 '+(j+1)+' 个阶段名未填';
   }else if(f.type==='varieties'){
     if(!v.length)return '至少填 1 个品种';
@@ -2300,29 +2315,28 @@ function fieldError(id){
       if(p.empty)return '「'+v[k].name+'」亩产未填';
       if(!p.ok)return '「'+v[k].name+'」亩产应为整数';
     }
-    var c=parseNumeric(val(d,'varCtrlYield'),'int');
-    if(c.empty)return '对照亩产未填';
-    if(!c.ok)return '对照亩产应为整数';
+    for(const key of ['varCtrlYield','varCtrlDays']){const error=numericError(key);if(error)return FIELD[key].label+'：'+error}
   }else if(f.type==='invest'){
     if(!v.length)return '至少填 1 年';
     var seen={};
     for(var m=0;m<v.length;m++){
       var py=parseNumeric(v[m].year,'year');
       if(!py.ok||py.empty)return '第 '+(m+1)+' 行年份应为四位年份';
-      if(seen[v[m].year])return v[m].year+' 年重复';
-      seen[v[m].year]=1;
+      if(seen[py.canonical])return py.canonical+' 年重复';
+      seen[py.canonical]=1;
       var pv=parseNumeric(v[m].value,'pct1');
       if(pv.empty)return v[m].year+' 年强度未填';
       if(!pv.ok)return v[m].year+' 年强度应在 0–100';
     }
   }
+  if(id==='newThisYear'&&num(d,'varietyTotal')!=null&&num(d,id)>num(d,'varietyTotal'))return '本年新增不能超过累计审定或登记数量'
   if(id==='rightGrant'){
     var apply=num(d,'rightApply'),grant=num(d,'rightGrant');
     if(apply!=null&&grant!=null&&grant>apply)return '授权不能大于申请 '+fmtNum(apply);
   }
   if(id==='resCore'){
     var core=num(d,'resCore');
-    if(core!=null&&core>derived(d).resTotal)return '核心种质不能大于保存总量 '+fmtNum(derived(d).resTotal);
+    if(core!=null&&derived(d).resTotal!=null&&core>derived(d).resTotal)return '核心种质不能大于保存总量 '+fmtNum(derived(d).resTotal);
   }
   if(id==='natPlatforms'){
     var nat=num(d,'natPlatforms'),par=num(d,'partners');
@@ -2692,7 +2706,7 @@ function blurCtrlYield(el){
   if(p.ok){state.draft.varCtrlYield.v=p.canonical;el.value=displayNumeric(p.canonical,'int')}
   markChanged('varieties');
 }
-function onInvest(i,k,v){val(state.draft,'invest')[i][k]=v;markChanged('invest')}
+function onInvest(i,k,v){val(state.draft,'invest')[i][k]=k==='year'?v.trim():v;markChanged('invest')}
 function blurInvestValue(i,el){
   var p=parseNumeric(el.value,'pct1');
   if(p.ok){val(state.draft,'invest')[i].value=p.canonical;el.value=displayNumeric(p.canonical,'pct1')}
@@ -2786,15 +2800,15 @@ document.addEventListener('click',function(e){
 /* ================= 整屏渲染 ================= */
 function kItem(data,id,hl){
   var der=derived(data);
-  if(id==='__resTotal')return '<div class="kitem hl"><strong>'+fmtNum(der.resTotal)+'<em>份</em></strong>种质资源<small class="ksub">月入库 180 份</small></div>'
+  if(id==='__resTotal')return '<div class="kitem hl"><strong>'+fmtNum(der.resTotal)+'<em>份</em></strong>种质资源'+(isPending(data,'monthlyStock')?'':'<small class="ksub">月入库 '+fmt(data,'monthlyStock')+' 份</small>')+'</div>'
   var f=FIELD[id],label=({plots:'试验小区',varietyTotal:'审定或登记',staffTotal:'科研人员',approved:'新品种审定',partners:'合作机构',income:'成果转化收入',promoArea:'示范推广面积'})[id]||f.label;
   var sub='';
   if(id==='promoArea')sub=isPending(data,'promoYoY')?'同比 —':'同比 '+displayNumeric(val(data,'promoYoY'),'yoy1')+'%';
   
   if(id==='varietyTotal')sub='本年新增 '+fmt(data,'newThisYear')
-  if(id==='fieldArea')sub='季增 320 亩'
-  if(id==='__resTotal')sub='月入库 180 份'
-  if(id==='inResearch')sub='月增 12'
+  if(id==='fieldArea'&&!isPending(data,'areaGain'))sub='季增 '+fmt(data,'areaGain')+' 亩'
+  
+  if(id==='inResearch'&&!isPending(data,'lineGain'))sub='月增 '+fmt(data,'lineGain')
   if(id==='approved')sub='本年国审 '+fmt(data,'approvedYoY')
   var subHtml=sub?'<small class="ksub">'+sub.split(' / ').map(t=>'<span class="yr">'+esc(t)+'</span>').join(' ')+'</small>':'';
   if(isPending(data,id))return '<div class="kitem"><strong class="pend">—</strong>'+esc(label)+subHtml+'</div>';
@@ -2826,7 +2840,7 @@ function renderScreen(data,hlRegion){
   }).join(',');
   var cropNames=['水稻','玉米','小麦','大豆','其他'];
   var legend=cropNames.map(function(n,i){
-    return '<div class="row"><span><i style="background:'+CROP_COLORS.concat(['#e0e4e6'])[i]+'"></i>'+n+'</span><b>'+fmtNum(der.crops[i])+'</b><em>'+(der.resTotal?(der.crops[i]/der.resTotal*100).toFixed(1):'0')+'%</em></div>';
+    return '<div class="row"><span><i style="background:'+CROP_COLORS.concat(['#e0e4e6'])[i]+'"></i>'+n+'</span><b>'+fmtNum(der.crops[i])+'</b><em>'+(der.resTotal?(der.crops[i]/der.resTotal*100).toFixed(1)+'%':'—')+'</em></div>';
   }).join('');
   var ctrl=num(data,'varCtrlYield');
   var vars=val(data,'varieties')||[];
@@ -2836,7 +2850,7 @@ function renderScreen(data,hlRegion){
     var w=y?Math.min(100,y/maxYield*100):0;
     return '<tr><td>'+esc(x.name)+'</td><td><span class="track"><div style="width:'+w+'%;'+(i===0?'background:var(--g)':'')+'"></div></span>'+fmtNum(y)+'</td>'
       +'<td class="accent">'+gainText(y,ctrl)+'</td><td>'+esc(x.days||'—')+'</td></tr>';
-  }).join('')+'<tr><td>对照</td><td>'+fmtNum(ctrl)+'</td><td>基准</td><td>'+esc(val(data,'varCtrlDays')||'131')+'</td></tr>';
+  }).join('')+'<tr><td>对照</td><td>'+fmtNum(ctrl)+'</td><td>基准</td><td>'+esc(num(data,'varCtrlDays')>0?val(data,'varCtrlDays'):'—')+'</td></tr>';
   var eduNames=['博士','硕士','本科','其他'];
   var eduColors=['#2056ad','#69747b','#98a2a8','#d3dadd'];
   var a2=0,pieParts=der.edu.map(function(v,i){
@@ -2971,7 +2985,7 @@ window.addEventListener('hashchange',()=>location.reload())
 function runChecks(){
   var d=state.draft,errs=[],warns=[];
   F.forEach(function(f){
-    if(DERIVED_IDS[f[0]])return;
+    if(DERIVED_IDS[f[0]]||['varCtrlYield','varCtrlDays'].includes(f[0]))return;
     var e=fieldError(f[0]);
     if(e)errs.push({msg:f[2]+'：'+e,field:f[0]});
   });
@@ -3013,7 +3027,7 @@ function openPush(){
  if(!ch.length)return toast('没有新的改动')
  const res=runChecks(),v=nextNo()
  plan={v,data,ch,rev:state.rev}
- const name='',action='确认推送',msg='确认后生成版本 v'+v+'，当前大屏将整版更新。'
+ const name='',action='确认推送并应用',msg='确认后生成并自动应用 v'+v+'，当前展示版 v'+state.current+' 转为历史版，无需再次应用。'
  openModal('<div class="modalBody pushModal"><h3>'+ '整体推送' +' · v'+v+'</h3><p>'+msg+'</p><div class="pushSummary"><span>改动 <b>'+ch.length+'</b> 处</span><span class="'+(res.errs.length?'bad':'ok')+'">错误 <b>'+res.errs.length+'</b></span></div><div class="pushBox">'+
  ('<label>版本名称（选填）<input id="memo" maxlength="50" placeholder="留空使用版本号" value="'+esc(name)+'"></label>')+
 '</div>'+
@@ -3085,7 +3099,7 @@ function doPush(){
  try{localStorage.setItem(sensorKey,data.__feedUrl||'')}catch{}
  feed.poll();plan=null;unsaved=false;expandedVers={}
  closeModal();renderStatus();renderForm();renderPreview();showView('versions')
- toast('已整体推送 v'+v)
+ toast('已推送并自动应用 v'+v)
 }
 function confirmDiscard(){
   var ch=draftChanges();
@@ -3503,7 +3517,7 @@ function rulePoints(text){
  const points=text.split(/[。；]/).map(s=>s.trim()).filter(Boolean)
  return '<span class="rulePoints">'+points.map(s=>'<span class="rulePoint">'+esc(s)+'</span>').join('')+'</span>'
 }
-const catalog=new Map("企业基础资料|企业名称:必填，去除首尾空格后非空|成立年份:必填，1900–2100 四位整数|注册资本:必填，非负整数（万元）\n企业介绍与主营业务|企业简介:必填，多行文本|主营业务:必填，多行文本@校验:两项独立校验，只输入空格或换行视为空。\n荣誉资质排序|荣誉名称:至少 1 条，每行非空@排序:上下移动改变展示顺序。首行不能上移，末行不能下移。空行须补全或删除。\n试验田规模|试验田面积:必填，非负整数（亩）|试验小区总数:只读，取自试验田分布|制种面积:只读，取自繁育与质量@联动:点击「来源」定位到对应配置项。\n种业资源|资源保存总量:只读，取自种质资源|累计审定或登记品种:只读，取自育种研发|在研品系:必填，非负整数（个）@计算:资源保存总量为五类种质数量之和。\n新品种审定|新品种审定:自动合计，只读|其中本年国审:必填，非负整数（个）@计算:新品种审定＝国审＋省审。@关联校验:本年国审不得超过国审总数。\n推广及转化|示范推广面积:必填，非负数，1 位小数（万亩）|推广面积同比:必填，可为负数，1 位小数（%）|成果转化收入:选填，非负整数（万元）\n科研支撑|科研人员总数:只读，取各学历人数合计|合作机构:只读，取自科研支撑|国家级科研平台:只读，取自科研支撑@联动:三项均在科研支撑模块维护。\n累计与本年新增|累计审定或登记:必填，非负整数（个）|本年新增:必填，非负整数（个）@统计口径:两项独立录入，累计值不由新增数推算。\n审定合计|国审、省审:分别必填，非负整数（个）|新品种审定:只读，国审＋省审@联动:任一项缺失时显示“—”。修改后同步更新综合统计。\n育种阶段|五阶段数量:各项必填，非负整数@联动:每一项对应漏斗图的一层，不跨阶段累加。\n品种权授权率|申请数、授权数:分别必填，非负整数（件）|授权率:只读，授权数 ÷ 申请数 × 100% @关联校验:授权数不得超过申请数。申请数为零时不计算授权率。\n制种面积与产量|制种面积:必填，非负整数（亩）|种子产量:必填，非负数，1 位小数（吨）@联动:制种面积同步到综合统计。\n单产换算|单产:自动计算（公斤/亩）@计算:产量（吨）× 1000 ÷ 制种面积（亩），结果取整。面积为零时不计算。\n种子质量|纯度、发芽率:分别必填，0–100，1 位小数（%）@校验:两项独立校验，合计不限。\n三项作业共用规则|播种、移栽、收获:分别必填，0–100 的整数（%）@校验:未开展填 0。留空、小数或超出范围均不允许推送。\n试验小区总数|小区总数:必填，非负整数（个）@联动:同步到综合统计，不按地块数计算。\n分区与作物|地块编号:只读，须为已有地块|对应作物:从列表选择，允许未指定@交互:切换分区或翻页不修改已选作物。\n展示与在线状态|展示开关:开启或关闭，推送后生效|在线状态:平台上报，只读@交互:关闭展示保留配置，点位和展示统计同步移除。离线不等于隐藏。\n四类作物共用规则|阶段名称:必填，去除首尾空格后非空|阶段数量:每种作物至少 1 条@校验:空名称提示对应行号，各作物分别校验。\n月份范围|开始月、结束月:下拉选择，1–12 月@绘制:首尾月都计入，同月占一格。结束月小于开始月时按跨年绘制。\n按作物统计|水稻、玉米、小麦、大豆、其他:各类必填，非负整数（份）@统计口径:每份种质仅计入一类。\n保存总量和占比|保存总量:只读，五类份数之和|分类占比:只读，分类份数 ÷ 总量 × 100% @联动:总量同步到综合统计。\n优异核心种质|核心份数:必填，非负整数（份）|核心占比:只读，核心份数 ÷ 总量 × 100% @关联校验:核心份数不得超过总量，不重复累加。\n品种与对照|品种名称:必填，去除首尾空格后唯一|品种、对照亩产:必填，非负整数（公斤/亩）|品种生育期:选填，正整数（天）|对照生育期:必填，非负整数（天）@关联校验:至少保留一个品种。@计算:亩产增幅＝（品种亩产 − 对照亩产）÷ 对照亩产 × 100%。对照为零时不计算。\n鉴定与检测|关联品种:选择已有品种|项目名称:必填，去除首尾空格后非空|抗性等级:鉴定时必选|检测值:检测时必填，可带正负号的整数或小数|检测单位:检测时必填，独立于检测值@关联校验:两表均可留空，新增行须填全。每张表内同一品种的项目名称不能重复。\n学历结构|博士、硕士、本科、其他:分别必填，非负整数（人）|人员总数:只读，四类人数之和@联动:总人数同步到综合统计。\n机构与平台|合作机构、国家级平台:分别必填，非负整数（家）@关联校验:国家级平台数不能大于合作机构数。\n年度研发投入|年份:必填，1900–2100 四位整数|投入强度:必填，0–100，1 位小数（%）@校验:至少保留一年，同一年不能重复。\n智慧育种与资质|分子标记与基因编辑应用:选填，非负整数|年度表型鉴定量:选填，非负整数|平台规模、平台资质:选填，文本\n版本改动|版本号:系统生成，倒序显示|版本名称:点击展开或收起改动|推送时间:记录首次推送时间@对比:展开查看改前值与改后值。首版没有上一版可对比。\n设备来源|设备编号:平台提供，必选且唯一|展示名称:必填，最多 100 字符，去除首尾空格后不可重名@校验:只可选择尚未加入的设备。\n位置校验|经度:−180 至 180，含边界|纬度:−90 至 90，含边界@校验:手动模式两项必填，可输入带正负号的十进制数。缺失或超限禁止保存。@地图显示:有效坐标超出地图范围时不落点。\n定位方式|跟随接口:默认使用平台位置|手动修改:使用固定经纬度@交互:切回跟随接口后重新采用平台坐标。\n版本名称|版本名称:选填，最多 50 字符@默认值:去除首尾空格后为空时使用版本号。\n核对整版改动|改动数:相对当前展示版的差异数|错误数:全量检查未通过的项数@推送范围:一次推送整份配置，包含所有模块。\n设备信息|在线状态:平台上报，只读|所在位置:由有效坐标匹配，只读\n监测数据|上报时间:平台最后一次上报时间|监测值:按设备类型展示数值及单位@异常处理:离线时以最后上报时间为准，历史读数不作为实时值。".split('\n').map(line=>{
+const catalog=new Map("企业基础资料|企业名称:必填，最多 100 个字符|成立年份:必填，1900–2100 四位整数|注册资本:必填，非负整数（万元）\n企业介绍与主营业务|企业简介:必填，最多 1000 个字符|主营业务:必填，最多 500 个字符@校验:两项独立校验，只输入空格或换行视为空。\n荣誉资质排序|荣誉名称:至少 1 条，每条 1–100 个字符@排序:上下移动改变展示顺序。首行不能上移，末行不能下移。空行须补全或删除。\n试验田规模|试验田面积:必填，非负整数（亩）|试验田面积季增:选填，整数，可为负（亩）|试验小区总数:只读，取自试验田分布|制种面积:只读，取自繁育与质量@联动:点击「来源」定位到对应配置项。\n种业资源|资源保存总量:只读，取自种质资源|种质资源月入库:选填，非负整数（份）|累计审定或登记品种:只读，取自育种研发|在研品系:必填，非负整数（个）|在研品系月增:选填，整数，可为负（个）@计算:资源保存总量为五类种质数量之和。\n新品种审定|新品种审定:自动合计，只读|其中本年国审:必填，非负整数（个）@计算:新品种审定＝国审＋省审。@关联校验:本年国审不得超过国审总数。\n推广及转化|示范推广面积:必填，非负数，1 位小数（万亩）|推广面积同比:必填，最低 −100%，保留 1 位小数|成果转化收入:选填，非负整数（万元）\n科研支撑|科研人员总数:只读，取各学历人数合计|合作机构:只读，取自科研支撑|国家级科研平台:只读，取自科研支撑@联动:三项均在科研支撑模块维护。\n累计与本年新增|累计审定或登记:必填，非负整数（个）|本年新增:必填，非负整数（个）@统计口径:两项独立录入。本年新增不得大于累计数。\n审定合计|国审、省审:分别必填，非负整数（个）|新品种审定:只读，国审＋省审@联动:任一项缺失时显示“—”。修改后同步更新综合统计。\n育种阶段|五阶段数量:各项必填，非负整数@联动:每一项对应漏斗图的一层，不跨阶段累加。\n品种权授权率|申请数、授权数:分别必填，非负整数（件）|授权率:只读，授权数 ÷ 申请数 × 100% @关联校验:授权数不得超过申请数。申请数为零时不计算授权率。\n制种面积与产量|制种面积:必填，非负整数（亩）|种子产量:必填，非负数，1 位小数（吨）@联动:制种面积同步到综合统计。\n单产换算|单产:自动计算（公斤/亩）@计算:产量（吨）× 1000 ÷ 制种面积（亩），结果取整。面积为零时不计算。\n种子质量|纯度、发芽率:分别必填，0–100，1 位小数（%）@校验:两项独立校验，合计不限。\n三项作业共用规则|播种、移栽、收获:分别必填，0–100 的整数（%）@校验:未开展填 0。留空、小数或超出范围均不允许推送。\n试验小区总数|小区总数:必填，非负整数（个）@联动:同步到综合统计，不按地块数计算。\n分区与作物|地块编号:只读，须为已有地块|对应作物:从列表选择，允许未指定@交互:切换分区或翻页不修改已选作物。\n展示与在线状态|展示开关:开启或关闭，推送后生效|在线状态:平台上报，只读@交互:关闭展示保留配置，点位和展示统计同步移除。离线仍可展示点位，未上报时不推算读数。\n四类作物共用规则|阶段名称:必填，去除首尾空格后非空|阶段数量:每种作物至少 1 条@校验:空名称提示对应行号，各作物分别校验。\n月份范围|开始月、结束月:下拉选择，1–12 月@绘制:首尾月都计入，同月占一格。结束月小于开始月时跨年绘制。阶段可重叠，同月多个阶段合并展示。同一作物的阶段名与起止月均相同则拦截推送。\n按作物统计|水稻、玉米、小麦、大豆、其他:各类必填，非负整数（份）@统计口径:每份种质仅计入一类。\n保存总量和占比|保存总量:只读，五类份数之和|分类占比:只读，分类份数 ÷ 总量 × 100% @联动:总量同步到综合统计。\n优异核心种质|核心份数:必填，非负整数（份）|核心占比:只读，核心份数 ÷ 总量 × 100% @关联校验:核心份数不得超过总量，不重复累加。\n品种与对照|品种名称:必填，去除首尾空格后唯一|品种、对照亩产:必填，非负整数（公斤/亩）|品种生育期:选填，正整数（天）|对照生育期:必填，正整数（天）@关联校验:至少保留一个品种。@计算:亩产增幅＝（品种亩产 − 对照亩产）÷ 对照亩产 × 100%。对照为零时不计算。\n鉴定与检测|关联品种:选择已有品种|项目名称:必填，去除首尾空格后非空|抗性等级:鉴定时必选|检测值:检测时必填，可带正负号的整数或小数|检测单位:检测时必填，独立于检测值@关联校验:两表均可留空，新增行须填全。每张表内同一品种的项目名称不能重复。\n学历结构|博士、硕士、本科、其他:分别必填，非负整数（人）|人员总数:只读，四类人数之和@联动:总人数同步到综合统计。\n机构与平台|合作机构、国家级平台:分别必填，非负整数（家）@关联校验:国家级平台数不能大于合作机构数。\n年度研发投入|年份:必填，四位年份|投入强度:必填，0–100，1 位小数（%）@校验:至少保留一年，去除年份首尾空格后判重。折线图展示最近五年，明细展示全部年份。\n智慧育种与资质|分子标记与基因编辑应用:选填，非负整数|年度表型鉴定量:选填，非负整数|平台规模、平台资质:选填，文本\n版本改动|版本号:系统生成，倒序显示|版本名称:点击展开或收起改动|推送时间:记录首次推送时间@对比:展开查看改前值与改后值。首版没有上一版可对比。\n设备来源|设备编号:平台提供，必选且唯一|展示名称:必填，最多 100 字符，去除首尾空格后不可重名@校验:只可选择尚未加入的设备。\n位置校验|经度:−180 至 180，含边界|纬度:−90 至 90，含边界@校验:手动模式两项必填，可输入带正负号的十进制数。缺失或超限禁止保存。@地图显示:有效坐标超出地图范围时不落点。\n定位方式|跟随接口:默认使用平台位置|手动修改:使用固定经纬度@交互:切回跟随接口后重新采用平台坐标。\n版本名称|版本名称:选填，最多 50 字符@默认值:去除首尾空格后为空时使用版本号。\n核对整版改动|改动数:相对当前展示版的差异数|错误数:全量检查未通过的项数@推送范围:一次推送整份配置，包含所有模块。\n设备信息|在线状态:平台上报，只读|所在位置:由有效坐标匹配，只读\n监测数据|上报时间:平台最后一次上报时间|监测值:按设备类型展示数值及单位@异常处理:离线时以最后上报时间为准，历史读数不作为实时值。".split('\n').map(line=>{
  const [table,...notes]=line.split('@'),[title,...fields]=table.split('|')
  return [title,{fields,notes}]
 }))
@@ -3521,13 +3535,11 @@ function pageCard(t,d,h){
 }
 function commonRules(){
  const blocks=[
- ['输入与格式','必填项不可留空。选填项留空时不按 0 计算，填写后按字段规则校验。','非负整数允许 0，正整数从 1 开始。百分数只填数字，不附带百分号。','区间包含两端。标为 1 位小数的字段按一位小数取舍。年份须为四位整数。'],
- ['只读与自动计算','只读值在来源模块修改。点击「来源」定位配置项。','计算项随源数据重新计算，不能直接编辑。'],
- ['编辑与保存','进入内容配置时，优先显示已有草稿，否则显示当前展示版。','普通表单允许暂存未填完或有错误的内容。设备弹窗须通过校验后才能写入编辑页。','保存草稿更新同一份草稿，不新增正式版本。切换到版本管理时，未保存的输入可保存、放弃或取消离开。'],
- ['预览与撤销','整屏预览读取当前输入，版本预览读取所选版本，两者均不发布。','撤销所有修改需确认，确认后全部模块回到展示版，原草稿不再保留。'],
- ['整体推送','没有改动时不可推送。有未保存修改时须先保存草稿。','推送前检查全部模块。存在错误时禁止确认，点击问题定位后修正并重新保存。','确认成功后新增版本并更新大屏。取消不影响草稿和当前展示版。'],
- ['应用历史版本','确认应用后仅切换展示版本，保留现有草稿，重新计算与展示版的差异。','操作完成后停留在版本管理，不新增版本，也不修改历史推送时间。'],
- ['设备与实时数据','展示名称、开关、定位方式和手动坐标随整版配置生效。','在线状态、监测值和视频由平台更新，不需要重复推送。']
+ ['必填与选填','必填项为空时提示未填。选填项可留空，填写后同样校验。空值不按零处理。文本长度按去除首尾空格后的字符数检查。'],
+ ['数字格式','只输入数值，不附单位或百分号。允许首尾空格和规范的千位分隔符，数字中间不能有空格。','整数字段不可带小数点。非负整数允许 0，正整数从 1 开始。','范围含上下限。先检查原值是否越界，再将标为一位小数的数值四舍五入。年份须为 1900 至 2100 的四位数字。'],
+ ['计算与只读','只读项在来源模块维护，点击「来源」定位。源数据修改后重新计算。','除数为零时，单产、增幅、比率及占比显示“—”。'],
+ ['校验与定位','普通字段允许带错暂存。输入时提示问题，离开字段时规范数字格式。整版发布前复查全部模块。','错误未修正时不能确认推送。点击错误返回对应配置项，修正后重新保存。'],
+ ['异常与数据范围','保存失败时保留编辑内容，检查浏览器存储空间。其他窗口已更新时，当前操作不会覆盖该窗口的新数据。','配置保存在当前浏览器中。同一网址下打开的大屏会同步展示版本，其他设备不会自动同步。']
  ]
  return blocks.map(([title,...list])=>noteBlock(title,list.join(''))).join('')
 }
@@ -3561,9 +3573,9 @@ function build(h){
  add('.verName','版本改动','点击版本名称展开发布时记录的改前值和改后值。再次点击收起。初始版本没有上一版可供对比。')
 
  
- add('.tag.cur','展示中','同一时间只有一版生效。首次推送前列表为空，保存草稿不会增加版本。')
+ add('.tag.cur','展示中','同一时间只有一版生效。列表按版本号倒序排列，仅记录正式版本。保存草稿不会增加版本。')
  add('[onclick^="viewVersion"]','预览','查看所选行的版本内容。关闭预览回到列表，不改变展示中版本。')
- add('[onclick^="applyVersion"]','应用此版','点击显示当前和目标版本号。确认后所选版本标为展示中，原版本转为历史版。留在版本管理页，不改变原推送时间。')
+ add('[onclick^="applyVersion"]','应用此版','仅历史版本提供此操作。点击核对当前和目标版本号。应用已有版本不新增记录，也不修改原推送时间。')
 
  add('.emptyCard','首次配置','首次推送成功后生成第一条版本记录。')
  }else if(h===document.body){
@@ -3581,8 +3593,8 @@ function build(h){
  group('honors','荣誉资质排序','至少保留一条荣誉，空行必须补全或删除。排序按行保存，首行不可上移，末行不可下移。')
  break
  case 'top':
- group('fieldArea plots seedArea','试验田规模','试验田面积按亩填写，必填，限非负整数。小区数和制种面积只读，分别从试验田分布、繁育与质量引用。')
- group('__resTotal varietyTotal inResearch','种业资源','在研品系必填，限非负整数。种质总量取五类合计，累计审定或登记品种取育种研发，两项只读。')
+ group('fieldArea areaGain plots seedArea','试验田规模','试验田面积按亩填写，必填，限非负整数。小区数和制种面积只读，分别从试验田分布、繁育与质量引用。')
+ group('__resTotal monthlyStock varietyTotal inResearch lineGain','种业资源','在研品系必填，限非负整数。种质总量取五类合计，累计审定或登记品种取育种研发，两项只读。')
  group('approved approvedYoY','新品种审定','新品种审定自动合计国审和省审。本年国审必填，限非负整数，不得超过国审总数。')
  group('promoArea promoYoY income','推广及转化','推广面积必填，单位万亩，不得为负。同比必填，允许负值。两项均保留一位小数，不输入单位或百分号。成果转化收入选填，按万元录入非负整数。')
  group('staffTotal partners natPlatforms','科研支撑','三项均从科研支撑带入，需在来源模块修改。国家级平台属于其中项。')
@@ -3605,7 +3617,7 @@ function build(h){
  case 'map':
  group('plots','试验小区总数','必填，限非负整数。同步至综合统计，不按地图地块数反推。')
  add('.wireZones','分区与作物','地块编号必须存在。作物从下拉列表选择，可保留未指定状态。切换分区不修改已选作物。')
- add('#batchCrop','批量指定作物','先勾选地块，再选作物并应用。表头全选只选本页，未选地块保留原值。')
+ add('#batchCrop','批量指定作物','先勾选地块，再选作物并应用。未勾选时提示先勾选地块，未选作物时提示先选择作物。全选仅限本页，翻页或换区清空勾选及批量选项。选择「未指定」清除对应作物。')
  add('.sensorHead button','选择与编辑设备','只可选择尚未加入的设备。点击名称或编辑可修改展示名称与定位方式。无人机也在此配置。')
  add('.sensorGrid [role=switch]','展示与在线状态','关闭展示保留配置，推送后从地图和展示统计中移除。在线、离线由平台更新，与开关独立。')
  add('.sensorGrid .coordinate','设备点位联动','推送后点击无人机查看画面和飞行指标，点击摄像头看视频，其他监测设备显示小浮窗。')
@@ -3635,6 +3647,11 @@ function build(h){
 
 
 
+ add('.statusbar .contentTitle','进入内容配置','优先回显已保存的草稿，无草稿时载入当前展示版。切换到版本管理时，未保存的改动需先选择保存、放弃或取消离开。')
+ add('#discardBtn','撤销所有修改','仅有差异时显示。确认后所有模块还原为当前展示版，清除草稿。取消保留原输入。')
+ add('#saveDraftBtn','保存草稿','有未保存输入时可用。保存整份配置，覆盖上一份草稿，不生成正式版本。与展示版一致时清除改动状态。')
+ add('#pushTopBtn','整体推送','按钮数量为当前配置与展示版之间的改动数。无差异时禁用，未保存时提示先保存。点击后检查整份配置。确认推送会生成并自动应用新版本，无需再点「应用此版」。')
+ add('.previewHead button','整屏预览','读取当前编辑内容，包含尚未保存的修改。关闭后回到当前模块，不改变展示版。')
  }else if(h.id==='modal'){
  title=q('h3',h)?.textContent||'操作确认'
 
@@ -3645,7 +3662,7 @@ function build(h){
  add('.modalActs button:nth-child(2)','不保存并离开','丢弃本次编辑。已有草稿恢复到上次保存的值，无草稿则不生成任何记录。')
  add('.modalActs .primary','保存并离开','保存成功后进入版本管理。有差异时新增或更新唯一草稿，草稿不进入版本列表。')
  }else if(/应用 v/.test(title)){
- add('.modalActs .primary','确认应用','应用成功后刷新列表和大屏，不跳转编辑页。已有草稿完整保留，无草稿时内容配置跟随展示版。取消或保存失败时不切换。')
+ add('.modalActs .primary','确认应用','确认后切换大屏和展示中标记，停留在版本管理。已有草稿整份保留，按新展示版重算差异。没有草稿时，内容配置同步到所选版本。取消或失败不切换。')
  }else if(q('#sensorName',h)){
  add('#sensorPick,.deviceIdentity','设备来源','必须选择已有设备，编号不可重复。展示名称限 100 个字符，去除首尾空格后不能为空，不能与其他设备重名。')
  add('.geoHead','定位方式','默认跟随平台经纬度，适合移动无人机。手动定位后使用固定坐标，切回跟随后恢复平台位置。')
@@ -3655,8 +3672,8 @@ function build(h){
  }else if(q('.pushSummary',h)){
  add('.pushSummary','核对整版改动','对照当前大屏检查全部模块。即使只修改了一项，也会整版推送。')
  add('#memo','版本名称','选填，最多 50 个字符。保存时去除首尾空格，全空白时使用系统版本号。')
- add('.pushCols > div:last-child h4','发布校验','必填缺失、格式错误、关联失效或数量超限时禁止确认。点击错误关闭弹窗并定位字段，修正保存后重新检查。选填项留空不报错，已填写的内容仍需校验。')
- add('.modalActs .primary','确认推送',/重新/.test(title)?'切换展示版本并保留草稿。':'确认后新增一版并更新大屏。取消则保留草稿。')
+ add('.pushCols > div:last-child h4','发布检查','错误数大于零时显示「先修正错误」。确认前再次检查草稿是否变更，已变更时须重新打开确认窗口。')
+ add('.modalActs .primary','确认推送并应用','版本号取已有最大版本号加一。成功后新版本立即展示，原展示版转为历史版，清除草稿状态并进入版本管理。取消或写入失败时，保留原草稿和展示版。')
  }else if(/研发说明/.test(title)){add('h3','弹窗与异常','按触发条件逐项操作，核对提示和处理后的草稿及大屏状态。')}else if(/数据源/.test(title)){
  add('input','设备来源','选择物联网接口时必须填写完整的 HTTP 或 HTTPS 地址。地址不能包含用户名或密码。')
  add('.modalActs .primary','验证来源','地址格式错误时保留弹窗和原设置。格式通过后先回填编辑页，保存草稿并推送后生效。格式通过不代表接口可用。')
