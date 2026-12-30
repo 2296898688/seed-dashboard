@@ -1016,7 +1016,7 @@ dialog.liveCamera{width:min(860px,94vw);max-width:94vw;padding:18px 22px}
 
 
 <button class="btn" id="saveDraftBtn" onclick="manualSaveDraft()" title="保存整份草稿（Ctrl+S）">保存</button>
-<button class="btn primary" id="pushTopBtn" onclick="openPush()">整体推送</button>
+<button class="btn primary" id="pushTopBtn" onclick="openPush()">应用此版</button>
 
       </div>
     </div>
@@ -1239,6 +1239,7 @@ function changeTest(id,i,el){
 
 }
 function testTable(data,id){
+ if(skipEmpty(data,id))return ''
  const q=id==='qualityTest',rows=val(data,id)
  return '<div class="testBlock" data-tests="'+id+'"><h3>'+FIELD[id].label+'</h3><table class="varTable"><thead><tr><th>品种</th><th>'+(q?'检测项目':'鉴定项目')+'</th><th>'+(q?'检测值':'抗性等级')+'</th></tr></thead><tbody>'+
  (rows.map(r=>r.note?'<tr><td colspan="3">'+esc(r.note)+'</td></tr>':'<tr><td>'+esc(r.variety||'—')+'</td><td>'+esc(r.item||'—')+'</td><td>'+(q?'<b>'+esc(r.value||'—')+'</b> '+esc(r.unit):'<span class="grade '+(['抗','高抗','免疫'].includes(r.grade)?'strong':'')+'">'+esc(r.grade||'—')+'</span>')+'</td></tr>').join('')||'<tr><td colspan="3">—</td></tr>')+'</tbody></table></div>'
@@ -1416,7 +1417,7 @@ function companyHTML(d){
  const kpis=[['corpStart','成立时间','年'],['corpCap','注册资本','万元'],['staffTotal','科研人员','人'],['natPlatforms','国家级平台','家']]
  const art='<svg viewBox="0 0 600 244" preserveAspectRatio="xMidYMid slice" aria-label="农业科研基地线稿"><g fill="none" stroke="#b1c9e3"><circle cx="476" cy="61" r="33"/><path d="M0 139Q64 72 147 116T306 122T470 111T610 120M0 126Q56 94 120 124M352 114Q520 38 620 112"/></g><path fill="#e0ebf7" d="M0 165H600V244H0Z"/><g stroke="#537cae" stroke-width="1.5" fill="white"><path d="M45 166V122L121 84L202 123V166Z M121 84H227L309 123H202Z" /><path fill="#b7cee8" d="M202 123H309V166H202Z"/><path d="M96 166V125H146V166M121 125V166M320 166V95L389 61H533V166Z"/><path fill="#ccdef2" d="M320 95H465L533 61H389Z"/><path d="M465 95V166M320 118H465L533 88M320 141H465L533 115 M355 95V166M390 95V166M426 95V166 M487 84V166M510 72V166"/></g><path stroke="#7599c3" stroke-width="2" d="M0 166H600"/><g stroke="#91b3d8" fill="none">'+Array.from({length:19},(_,i)=>'<path d="M'+(110+20*i)+' 169L'+(i*58-220)+' 244"/>').join('')+'</g><path d="M0 213Q215 173 600 188M-8 231Q222 182 605 195" stroke="white" fill="none" stroke-width="5"/></svg>'
  const medal='<svg viewBox="0 0 24 30" stroke="#2056ad" fill="none" stroke-width="1.6"><circle cx="12" cy="11" r="9"/><circle cx="12" cy="11" r="5"/><path d="M7 19L5 28L12 24L19 28L17 19"/></svg>'
- return '<div class="org"><div class="orgTitle">'+esc(val(d,'corpName'))+'</div><div class="orgKpi">'+kpis.map(([id,n,u])=>'<div><span>'+n+'</span><b>'+fmt(d,id)+'</b><small>'+u+'</small></div>').join('')+'</div><div class="orgStory">'+art+'<div class="orgCopy"><h3>企业简介</h3><p>'+esc(val(d,'corpIntro'))+'</p><h3>主营业务</h3><p>'+esc(val(d,'corpWork'))+'</p></div></div><div class="orgPanel"><h3>荣誉资质</h3><div class="orgAwards">'+val(d,'honors').map(h=>'<div>'+medal+esc(h)+'</div>').join('')+'</div></div></div>'
+ return '<div class="org"><div class="orgTitle">'+esc(val(d,'corpName'))+'</div><div class="orgKpi">'+kpis.filter(([id])=>!skipEmpty(d,id)).map(([id,n,u])=>'<div><span>'+n+'</span><b>'+fmt(d,id)+'</b><small>'+u+'</small></div>').join('')+'</div><div class="orgStory">'+art+'<div class="orgCopy"><h3>企业简介</h3><p>'+esc(val(d,'corpIntro'))+'</p><h3>主营业务</h3><p>'+esc(val(d,'corpWork'))+'</p></div></div><div class="orgPanel"><h3>荣誉资质</h3><div class="orgAwards">'+val(d,'honors').map(h=>'<div>'+medal+esc(h)+'</div>').join('')+'</div></div></div>'
 }
 function wireBoard(root){
  function tickBanner(){
@@ -1846,6 +1847,27 @@ function nowStr(){var t=new Date(),p=function(n){return String(n).padStart(2,'0'
   return t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate())+' '+p(t.getHours())+':'+p(t.getMinutes())}
 function devicesOf(data){return (data&&Array.isArray(data.__devices))?data.__devices:[]}
 function val(data,id){return data[id]?data[id].v:''}
+function optionalMetric(id){
+ const f=FIELD[id]
+ return !!f&&!DERIVED_IDS[id]&&((NUM_KINDS[f.type]&&!['varCtrlYield','varCtrlDays'].includes(id))||['phenoScale','platformQual','qualityTest','resistance'].includes(id))
+}
+function skipEmpty(data,id){return !!data[id]?.hideEmpty&&isPending(data,id)}
+function updateBlankChoice(id,el){
+ if(!optionalMetric(id))return
+ let box=el.querySelector('.blankChoice')
+ if(!box){
+  box=document.createElement('label');box.className='blankChoice'
+  box.innerHTML='未填时大屏<select aria-label="'+esc(FIELD[id].label)+'未填时大屏展示方式"><option value="show">显示 —</option><option value="hide">隐藏该项</option></select>'
+  box.querySelector('select').onchange=e=>{
+    if(e.target.value==='hide')state.draft[id].hideEmpty=true
+    else delete state.draft[id].hideEmpty
+    markChanged(id)
+  }
+  el.append(box)
+ }
+ box.hidden=!isPending(state.draft,id)
+ box.querySelector('select').value=state.draft[id].hideEmpty?'hide':'show'
+}
 function isPending(data,id){var v=val(data,id);
   if(Array.isArray(v))return !v.length;
   return String(v==null?'':v).trim()===''}
@@ -1891,7 +1913,7 @@ function displayNumeric(raw,kind){
   if(p.empty)return '';
   if(kind==='year')return p.canonical;
   var s=fmtNum(p.value,kindDec(kind));
-  if(kind==='yoy1')s=(p.value>0?'+':p.value<0?'':'±')+s;
+  if(kind==='yoy1')s=(p.value>0?'+':'')+s;
   return s;
 }
 function fmt(data,id){ /* 预览用：与编辑显示一致 */
@@ -2000,18 +2022,18 @@ function initialData(simulated=true){
 
 }
 function derived(data){
-  var crops=['resRice','resCorn','resWheat','resSoy','resOther'].map(function(id){return num(data,id)||0});
+  var crops=['resRice','resCorn','resWheat','resSoy','resOther'].map(function(id){return num(data,id)});
   var resTotal=sumFields(data,['resRice','resCorn','resWheat','resSoy','resOther']);
   var core=num(data,'resCore');
   var apply=num(data,'rightApply'),grant=num(data,'rightGrant');
   var seedArea=num(data,'seedArea'),seedYield=num(data,'seedYield');
-  var edu=['eduPhd','eduMaster','eduBachelor','eduOther'].map(function(id){return num(data,id)||0});
+  var edu=['eduPhd','eduMaster','eduBachelor','eduOther'].map(function(id){return num(data,id)});
   var devs=visibleDevices(data);
   return {crops:crops,resTotal:resTotal,
     corePct:(core!=null&&resTotal)?core/resTotal*100:null,
     authRate:(apply&&grant!=null)?grant/apply*100:null,
     perMu:(seedArea&&seedYield!=null)?Math.round(seedYield*1000/seedArea):null,
-    edu:edu,eduTotal:edu.reduce(function(a,b){return a+b},0),
+    edu:edu,eduTotal:edu.includes(null)?null:edu.reduce(function(a,b){return a+b},0),
     devOnline:devs.filter(dv=>feed.read(dv.id,dv.type).status==='在线').length,devTotal:devs.length};
 }
 function diffData(a,b){
@@ -2019,6 +2041,7 @@ function diffData(a,b){
   F.forEach(function(f){
     var id=f[0];if(DERIVED_IDS[id])return;
     var x=a[id]?a[id].v:'',y=b[id]?b[id].v:'';
+    if(optionalMetric(id)&&!!a[id]?.hideEmpty!==!!b[id]?.hideEmpty)out.push({id,region:f[1],label:f[2]+' · 未填时',from:a[id]?.hideEmpty?'隐藏':'显示 —',to:b[id]?.hideEmpty?'隐藏':'显示 —'})
     if(JSON.stringify(x)!==JSON.stringify(y)){
       if(id==='plotCrops'){out.push(...plotDiff(x,y));return}
       if(id==='varieties'&&Array.isArray(x)&&Array.isArray(y)){
@@ -2150,7 +2173,7 @@ function renderStatus(){
  $('statusText').classList.toggle('dirty',!!saveProblem||!!n)
  $('discardBtn').hidden=!n
  $('pushTopBtn').disabled=!n
- $('pushTopBtn').textContent=n?'整体推送（'+n+'）':'整体推送'
+ $('pushTopBtn').textContent=n?'应用此版（'+n+'）':'应用此版'
  const sd=$('saveDraftBtn');if(sd){sd.classList.toggle('saveDirty',unsaved);sd.textContent='保存草稿';sd.disabled=!unsaved}
 }
 
@@ -2269,7 +2292,7 @@ function derivedNote(id){
 function numericError(id){
   var f=FIELD[id],raw=String(val(state.draft,id)==null?'':val(state.draft,id));
   var p=parseNumeric(raw,f.type);
-  if(p.empty)return PENDING_IDS[id]?'':'未填';
+  if(p.empty)return optionalMetric(id)||PENDING_IDS[id]?'':'未填';
   if(p.ok)return id==='varCtrlDays'&&p.value<1?'应为正整数':'';
   var ex='';
   if(p.why==='yoy')return '同比不能低于 −100%';
@@ -2351,7 +2374,7 @@ function fieldError(id){
 function updateFieldStates(){
   document.querySelectorAll('.field[data-field]').forEach(function(el){
     var id=el.getAttribute('data-field'),err=fieldError(id);
-    var noteEl=el.querySelector('[data-note]'),errEl=el.querySelector('[data-err]'),sub=el.querySelector('.fieldSub');
+    updateBlankChoice(id,el);var noteEl=el.querySelector('[data-note]'),errEl=el.querySelector('[data-err]'),sub=el.querySelector('.fieldSub');
     if(noteEl){noteEl.textContent=derivedNote(id);noteEl.hidden=!!err||!noteEl.textContent}
     if(errEl){errEl.textContent=err;errEl.hidden=!err}
     if(sub)sub.hidden=!(err||(noteEl&&noteEl.textContent));
@@ -2377,7 +2400,7 @@ function markChanged(id){
   markUnsaved();renderPreview();updateFieldStates();
   var el=document.getElementById('field-'+id);
   if(el){
-    var changed=JSON.stringify(val(state.draft,id))!==JSON.stringify(val(state.online,id))
+    var changed=!!state.draft[id]?.hideEmpty!==!!state.online[id]?.hideEmpty||JSON.stringify(val(state.draft,id))!==JSON.stringify(val(state.online,id))
       ||(id==='varieties'&&(String(val(state.draft,'varCtrlYield'))!==String(val(state.online,'varCtrlYield'))||String(val(state.draft,'varCtrlDays'))!==String(val(state.online,'varCtrlDays'))));
     el.classList.toggle('changed',changed);
     var undo=el.querySelector('[data-undo]');
@@ -2427,7 +2450,7 @@ function numericInputHtml(id,value,kind,unit,extraAttrs){
   var max=(kind==='pct0'||kind==='pct1')?'100':(kind==='year'?'2100':'');
   var input='<input value="'+esc(displayNumeric(value,kind))+'" inputmode="'+mode+'"'
     +' data-kind="'+kind+'" data-min="'+min+'" data-max="'+max+'" data-step="'+step+'"'
-    +' placeholder="'+esc(PENDING_IDS[id]?'选填':'请输入数值')+'" '+(extraAttrs||'')+'>';
+    +' placeholder="'+esc(optionalMetric(id)?'选填':'请输入数值')+'" '+(extraAttrs||'')+'>';
   if(unit)return '<span class="inputWrap">'+input
     +'<span class="unitSuffix">'+esc(unit)+'</span></span>';
   return input;
@@ -2502,7 +2525,7 @@ var LIST_TYPES={testRows:1,plotCrops:1,honors:1,gantt:1,varieties:1,invest:1};
 function fieldHtml(id){
   if(curRegion==='top'&&(id==='__resTotal'||TOP_READONLY[id]||DERIVED_IDS[id]))return readonlyHtml(id);
   var f=FIELD[id],d=state.draft[id];
-  var changed=JSON.stringify(d.v)!==JSON.stringify(state.online[id].v)
+  var changed=!!d.hideEmpty!==!!state.online[id]?.hideEmpty||JSON.stringify(d.v)!==JSON.stringify(state.online[id].v)
     ||(id==='varieties'&&(String(val(state.draft,'varCtrlYield'))!==String(val(state.online,'varCtrlYield'))||String(val(state.draft,'varCtrlDays'))!==String(val(state.online,'varCtrlDays'))));
   var main;
   if(f.type==='select'){
@@ -2799,39 +2822,42 @@ document.addEventListener('click',function(e){
 });
 /* ================= 整屏渲染 ================= */
 function kItem(data,id,hl){
+  if(skipEmpty(data,id))return '';
   var der=derived(data);
-  if(id==='__resTotal')return '<div class="kitem hl"><strong>'+fmtNum(der.resTotal)+'<em>份</em></strong>种质资源'+(isPending(data,'monthlyStock')?'':'<small class="ksub">月入库 '+fmt(data,'monthlyStock')+' 份</small>')+'</div>'
+  if(id==='__resTotal')return '<div class="kitem hl"><strong>'+fmtNum(der.resTotal)+(der.resTotal==null?'':'<em>份</em>')+'</strong>种质资源'+(skipEmpty(data,'monthlyStock')?'':'<small class="ksub">月入库 '+fmt(data,'monthlyStock')+(isPending(data,'monthlyStock')?'':' 份')+'</small>')+'</div>'
   var f=FIELD[id],label=({plots:'试验小区',varietyTotal:'审定或登记',staffTotal:'科研人员',approved:'新品种审定',partners:'合作机构',income:'成果转化收入',promoArea:'示范推广面积'})[id]||f.label;
   var sub='';
-  if(id==='promoArea')sub=isPending(data,'promoYoY')?'同比 —':'同比 '+displayNumeric(val(data,'promoYoY'),'yoy1')+'%';
+  if(id==='promoArea'&&!skipEmpty(data,'promoYoY'))sub=isPending(data,'promoYoY')?'同比 —':'同比 '+displayNumeric(val(data,'promoYoY'),'yoy1')+'%';
   
-  if(id==='varietyTotal')sub='本年新增 '+fmt(data,'newThisYear')
-  if(id==='fieldArea'&&!isPending(data,'areaGain'))sub='季增 '+fmt(data,'areaGain')+' 亩'
+  if(id==='varietyTotal'&&!skipEmpty(data,'newThisYear'))sub='本年新增 '+fmt(data,'newThisYear')
+  if(id==='fieldArea'&&!skipEmpty(data,'areaGain'))sub='季增 '+fmt(data,'areaGain')+(isPending(data,'areaGain')?'':' 亩')
   
-  if(id==='inResearch'&&!isPending(data,'lineGain'))sub='月增 '+fmt(data,'lineGain')
-  if(id==='approved')sub='本年国审 '+fmt(data,'approvedYoY')
+  if(id==='inResearch'&&!skipEmpty(data,'lineGain'))sub='月增 '+fmt(data,'lineGain')
+  if(id==='approved'&&!skipEmpty(data,'approvedYoY'))sub='本年国审 '+fmt(data,'approvedYoY')
   var subHtml=sub?'<small class="ksub">'+sub.split(' / ').map(t=>'<span class="yr">'+esc(t)+'</span>').join(' ')+'</small>':'';
   if(isPending(data,id))return '<div class="kitem"><strong class="pend">—</strong>'+esc(label)+subHtml+'</div>';
   return '<div class="kitem'+(hl?' hl':'')+'"><strong>'+fmt(data,id)+'<em>'+esc(f.unit)+'</em></strong>'+esc(label)+subHtml+'</div>';
 }
 function barRow(label,value,max,suffix){
-  var w=max?Math.max(2,Math.min(100,value/max*100)):0;
-  return '<div class="bar"><span>'+esc(label)+'</span><div class="track"><div style="width:'+w+'%"></div></div><b>'+fmtNum(value)+(suffix||'')+'</b></div>';
+  var w=max?Math.max(0,Math.min(100,value/max*100)):0;
+  return '<div class="bar"><span>'+esc(label)+'</span><div class="track"><div style="width:'+w+'%"></div></div><b>'+fmtNum(value)+(value==null?'':suffix||'')+'</b></div>';
 }
 var CROP_COLORS=['#2056ad','#637b9e','#9daec5','#cbd5e2'];
 function renderScreen(data,hlRegion){
   var hl=function(id){return hlRegion===id?' regionHl':''};
   var der=derived(data);
   var honors=val(data,'honors')||[];
+  const labelled=(id,label)=>skipEmpty(data,id)?'':label+' '+fmt(data,id)
+  const counts=[labelled('approveNation','国审'),labelled('approveProv','省审')].filter(Boolean).join('　')
+  const rights=[labelled('rightApply','申请'),labelled('rightGrant','授权')].filter(Boolean).join('　')
   var top=TOP_GROUPS.map(function(g){
-    return '<div class="kgroup"><div class="gname">'+g.name+'</div><div class="kitems">'
-      +g.items.map(function(it){return kItem(data,it[0],it[1])}).join('')+'</div></div>';
+    const children=g.items.map(it=>kItem(data,it[0],it[1])).join('');return children?'<div class="kgroup"><div class="gname">'+g.name+'</div><div class="kitems">'+children+'</div></div>':'';
   }).join('');
   var pipe=[['组合配制','pipe1'],['世代选育','pipe2'],['品比试验','pipe3'],['区域试验','pipe4'],['生产试验','pipe5']];
   var pipeMax=Math.max.apply(null,pipe.map(function(p){return num(data,p[1])||0}).concat([1]));
-  var breed='<div class="funnel">'+pipe.map(function(p,i){var v=num(data,p[1])||0,w=44+(pipeMax?v/pipeMax*56:0);return '<div class="funnelSeg" style="width:'+w+'%;background:rgba(32,86,173,'+(1-i*0.16)+')"><span>'+p[0]+'</span><b>'+fmtNum(v)+'</b></div>'}).join('')+'</div>';
+  var breed='<div class="funnel">'+pipe.map(function(p,i){if(skipEmpty(data,p[1]))return '';var v=num(data,p[1]),w=44+(pipeMax?v/pipeMax*56:0);return '<div class="funnelSeg" style="width:'+w+'%;background:rgba(32,86,173,'+(1-i*0.16)+')"><span>'+p[0]+'</span><b>'+fmtNum(v)+'</b></div>'}).join('')+'</div>';
   var jobs=[['播种','jobSow'],['移栽','jobTransplant'],['收获','jobHarvest']].map(function(j){
-    return barRow(j[0],num(data,j[1])||0,100,'%')}).join('');
+    return skipEmpty(data,j[1])?'':barRow(j[0],num(data,j[1]),100,'%')}).join('');
   var ganttRows=ganttMarkup(data)
 
   var angle=0,ringParts=der.crops.map(function(v,i){
@@ -2839,7 +2865,7 @@ function renderScreen(data,hlRegion){
     return CROP_COLORS.concat(['#e0e4e6'])[i]+' '+start+'deg '+(angle-1)+'deg,white '+(angle-1)+'deg '+angle+'deg';
   }).join(',');
   var cropNames=['水稻','玉米','小麦','大豆','其他'];
-  var legend=cropNames.map(function(n,i){
+  var legend=cropNames.map(function(n,i){if(skipEmpty(data,['resRice','resCorn','resWheat','resSoy','resOther'][i]))return '';
     return '<div class="row"><span><i style="background:'+CROP_COLORS.concat(['#e0e4e6'])[i]+'"></i>'+n+'</span><b>'+fmtNum(der.crops[i])+'</b><em>'+(der.resTotal?(der.crops[i]/der.resTotal*100).toFixed(1)+'%':'—')+'</em></div>';
   }).join('');
   var ctrl=num(data,'varCtrlYield');
@@ -2857,8 +2883,8 @@ function renderScreen(data,hlRegion){
     var start=a2;a2+=der.eduTotal?v/der.eduTotal*100:0;
     return eduColors[i]+' '+start+'% '+a2+'%';
   }).join(',');
-  var levels=eduNames.map(function(n,i){
-    return '<span><i style="background:'+eduColors[i]+'"></i>'+n+'</span>';
+  var levels=eduNames.map(function(n,i){if(skipEmpty(data,['eduPhd','eduMaster','eduBachelor','eduOther'][i]))return '';
+    return '<span><i style="background:'+eduColors[i]+'"></i>'+n+' '+fmtNum(der.edu[i])+'</span>';
   }).join('');
   var inv=(val(data,'invest')||[]).slice().sort(function(a,b){return String(a.year).localeCompare(String(b.year))});
 
@@ -2868,18 +2894,18 @@ function renderScreen(data,hlRegion){
   const invVals=recent.map(toPercent).filter(v=>v!=null);const invMin=Math.min(...invVals),invMax=Math.max(...invVals);const investPts=recent.map((x,i)=>{const v=toPercent(x);return v==null?null:{x:recent.length<2?50:5+i/(recent.length-1)*90,y:invMax>invMin?88-(v-invMin)/(invMax-invMin)*72:52,v:v,year:x.year}}).filter(Boolean)
   const invest=investPts.length?'<svg class="investLine" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="研发投入强度折线图"><polyline points="'+investPts.map(pt=>pt.x+','+pt.y).join(' ')+'" fill="none" stroke="var(--g)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>'+investPts.map(pt=>'<ellipse cx="'+pt.x+'" cy="'+pt.y+'" rx="0.45" ry="1.7" fill="#fff" stroke="var(--g)" stroke-width="1.2" vector-effect="non-scaling-stroke"/>').join('')+'</svg><div class="investLabels" style="grid-template-columns:repeat('+recent.length+',minmax(0,1fr))">'+recent.map((x,i)=>{const v=toPercent(x);return '<span><b>'+(v!=null?v.toFixed(1)+'%':'')+'</b>'+esc(x.year)+'</span>'}).join('')+'</div>':'<span>暂无投入数据</span>'
   const years=inv.map(x=>'<span>'+esc(x.year)+'<b>'+(toPercent(x)==null?'—':toPercent(x).toFixed(1)+'%')+'</b></span>').join('')
-  function brief(label,id,u){
+  function brief(label,id,u){if(skipEmpty(data,id))return '';
     return '<span>'+label+(isPending(data,id)?'<b class="unknown">—</b>':'<b>'+fmt(data,id)+'<small>'+u+'</small></b>')+'</span>'
   }
   function pairs(ids){
-    return ids.map(id=>'<div class="pair"><span>'+esc(FIELD[id].label)+'</span><b>'+(isPending(data,id)?'—':esc(formatValue(id,val(data,id))))+'</b></div>').join('')
+    return ids.filter(id=>!skipEmpty(data,id)).map(id=>'<div class="pair"><span>'+esc(FIELD[id].label)+'</span><b>'+(isPending(data,id)?'—':esc(formatValue(id,val(data,id))))+'</b></div>').join('')
   }
 
 
   const seedValues=[['制种面积','亩',num(data,'seedArea')],['种子产量','吨',num(data,'seedYield')],['单产','公斤/亩',der.perMu]]
-  const seedStats=seedValues.map(([label,unit,v])=>'<div><span>'+label+'<small>('+unit+')</small></span><b>'+(v==null?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:1}))+'</b></div>').join('')
+  const seedStats=seedValues.filter((r,i)=>i===2?!(skipEmpty(data,'seedArea')||skipEmpty(data,'seedYield')):!skipEmpty(data,['seedArea','seedYield'][i])).map(([label,unit,v])=>'<div><span>'+label+'<small>('+unit+')</small></span><b>'+(v==null?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:1}))+'</b></div>').join('')
   const qualityRows=[['purity','纯度'],['germination','发芽率']].map(([key,label])=>{
-   const v=num(data,key)
+   if(skipEmpty(data,key))return '';const v=num(data,key)
    const arc=v==null?'':'<circle class="measured" cx="46" cy="46" r="41" pathLength="100" stroke-dasharray="'+Math.max(0,Math.min(100,v))+' 100"/>'
    return '<div class="seedTest'+(v==null?' missing':'')+'"><div class="seedGauge"><svg aria-hidden="true" viewBox="0 0 92 92"><circle cx="46" cy="46" r="41"/>'+arc+'</svg><b>'+(v==null?'—':fmt(data,key)+'<small>%</small>')+'</b></div><span>'+label+'</span></div>'
   }).join('')
@@ -2893,10 +2919,10 @@ function renderScreen(data,hlRegion){
     +'<main>'
     +'<div class="col">'
     +'<section class="'+hl('breed')+'"><h2>育种研发<small>单位：份</small></h2>'
-    +'<div class="summary"><span>本年审定</span><b class="accent">国审 '+fmt(data,'approvedYoY')+'</b></div>'
+    +(skipEmpty(data,'approvedYoY')?'':'<div class="summary"><span>本年审定</span><b class="accent">国审 '+fmt(data,'approvedYoY')+'</b></div>')
     +breed
-    +'<div class="compact"><div class="row"><span>累计审定</span><b>国审 '+fmt(data,'approveNation')+'　省审 '+fmt(data,'approveProv')+'</b></div>'
-    +'<div class="row"><span>品种权</span><span>申请 '+fmt(data,'rightApply')+'　授权 '+fmt(data,'rightGrant')+'　<b class="accent">'+(der.authRate==null?'—':der.authRate.toFixed(1)+'%')+'</b></span></div></div></section>'
+    +'<div class="compact">'+(counts?'<div class="row"><span>累计审定</span><b>'+counts+'</b></div>':'')
+    +(rights?'<div class="row"><span>品种权</span><span>'+rights+'　<b class="accent">'+(der.authRate==null?'—':der.authRate.toFixed(1)+'%')+'</b></span></div>':'')+'</div></section>'
     +'<section class="seedCard'+hl('quality')+'"><h2>繁育与质量</h2>'
     +'<div class="seedStats">'+seedStats+'</div>'
     +'<div class="seedLabel">种子质量</div><div class="seedTests">'+qualityRows+'</div></section>'
@@ -2911,7 +2937,7 @@ function renderScreen(data,hlRegion){
     +'</div>'
     +'<div class="col">'
     +'<section class="resourceCard'+hl('resource')+'"><h2>种质资源<small>单位：份</small></h2>'
-    +'<div class="summary"><span>优异核心种质</span><b>'+fmt(data,'resCore')+' 份　<span class="accent">占比 '+(der.corePct==null?'—':der.corePct.toFixed(1)+'%')+'</span></b></div>'
+    +(skipEmpty(data,'resCore')?'':'<div class="summary"><span>优异核心种质</span><b>'+fmt(data,'resCore')+(isPending(data,'resCore')?'':' 份')+'　<span class="accent">占比 '+(der.corePct==null?'—':der.corePct.toFixed(1)+'%')+'</span></b></div>')
     +'<div class="resRow"><div class="ring" style="background:conic-gradient('+ringParts+')"><div><small>作物构成</small></div></div>'
     +'<div class="legend">'+legend+'</div></div>'
     +'</section>'
@@ -3027,8 +3053,8 @@ function openPush(){
  if(!ch.length)return toast('没有新的改动')
  const res=runChecks(),v=nextNo()
  plan={v,data,ch,rev:state.rev}
- const name='',action='确认推送并应用',msg='确认后生成并自动应用 v'+v+'，当前展示版 v'+state.current+' 转为历史版，无需再次应用。'
- openModal('<div class="modalBody pushModal"><h3>'+ '整体推送' +' · v'+v+'</h3><p>'+msg+'</p><div class="pushSummary"><span>改动 <b>'+ch.length+'</b> 处</span><span class="'+(res.errs.length?'bad':'ok')+'">错误 <b>'+res.errs.length+'</b></span></div><div class="pushBox">'+
+ const name='',action='确认应用新版本',msg='确认后生成并自动应用 v'+v+'，当前展示版 v'+state.current+' 转为历史版，无需再次应用。'
+ openModal('<div class="modalBody pushModal"><h3>'+ '应用此版' +' · v'+v+'</h3><p>'+msg+'</p><div class="pushSummary"><span>改动 <b>'+ch.length+'</b> 处</span><span class="'+(res.errs.length?'bad':'ok')+'">错误 <b>'+res.errs.length+'</b></span></div><div class="pushBox">'+
  ('<label>版本名称（选填）<input id="memo" maxlength="50" placeholder="留空使用版本号" value="'+esc(name)+'"></label>')+
 '</div>'+
  '<div class="pushCols"><div><h4>相对当前大屏有 '+ch.length+' 处改动</h4>'+changesListHtml(ch)+'</div><div><h4>发布检查</h4>'+
@@ -3060,10 +3086,10 @@ function confirmModal(title,msg,label,fn){
 }
 function runConfirm(){const fn=pendingConfirm;pendingConfirm=null;closeModal();if(fn)fn()}
 const DEV_GUIDE=[
-['未保存就推送','改一个数字不点保存，直接点整体推送','提示“有未保存修改，请先点保存”，不打开推送弹窗','草稿未保存，大屏不变'],
+['未保存就推送','改一个数字不点保存，直接点应用此版','提示“有未保存修改，请先点保存”，不打开推送弹窗','草稿未保存，大屏不变'],
 ['字段填错','把百分比填成 120，或人数填小数、字母','输入框下方红字说明，推送弹窗里同一错误可点击定位，修正前不能推送','草稿可保存，大屏不变'],
 
-['没有改动','不改任何内容点整体推送','按钮不可点或提示“没有新的改动”','不生成新版本'],
+['没有改动','不改任何内容点应用此版','按钮不可点或提示“没有新的改动”','不生成新版本'],
 ['保存失败','浏览器禁用站点存储或空间不足时点保存','提示“没有保存”及原因，保存按钮保持橙色','草稿未保存，大屏不变'],
 ['另一个窗口改过','两个窗口打开同一后台，一边保存后另一边再保存','提示其他窗口已有修改，请保留本次输入后刷新','不覆盖另一窗口内容'],
 
@@ -3130,7 +3156,7 @@ function renderVersions(){
   if(!expandedVers)expandedVers={}
   const published=state.versions.filter(x=>!x.pending)
   if(!published.length){
-   $('verList').innerHTML='<div class="emptyCard">尚无正式版本。请在内容配置中保存草稿并整体推送。</div>'
+   $('verList').innerHTML='<div class="emptyCard">尚无正式版本。请在内容配置中保存草稿并应用此版。</div>'
    return
   }
   const rows=published.sort((a,b)=>b.v-a.v).map(v=>{
@@ -3411,6 +3437,13 @@ else{
  renderStatus();renderDirectory();renderForm();renderPreview();showView('edit')
  if(location.hash==='#iot')settingsFeed()
   new ResizeObserver(fitScreens).observe($('previewWrap'))
+  const bar=document.querySelector('.statusbar')
+  const alignColumns=()=>{
+   const top=getComputedStyle(bar).position==='sticky'?bar.offsetHeight:0
+   document.documentElement.style.setProperty('--bar-offset',top+'px')
+  }
+  alignColumns()
+  new ResizeObserver(alignColumns).observe(bar)
 }
 </script>
 <!-- V1.0 annotations -->
@@ -3493,6 +3526,26 @@ box-sizing:border-box!important;width:24px!important;height:24px!important;min-w
 .annLayer .guideNote strong{color:#385b83;font-weight:600;font-size:13px}
 .annLayer .guideGeneral strong{font-size:15px;color:#193962}
 .annLayer .guideNote .rulePoints{gap:4px;margin:4px 0}
+
+#formPanel .blankChoice{grid-column:2/-1;display:flex;align-items:center;gap:10px;color:#506782;font-size:13px;line-height:1.4;margin:3px 0 5px}
+#formPanel .blankChoice[hidden]{display:none!important}
+#formPanel .blankChoice select{width:auto;min-width:104px;height:32px;padding:3px 8px;font-size:13px;color:#164f9e;background:#f6f9ff;border:1px solid #c8d8ed;border-radius:5px}
+#formPanel .area .blankChoice{grid-column:1/-1}
+.screen .kitem:only-child{flex:1}
+.screen .seedStats:has(>:only-child),.screen .seedTests:has(>:only-child){grid-template-columns:1fr!important}
+.screen .seedStats:has(>:nth-child(2):last-child){grid-template-columns:1fr 1fr!important}
+#view-edit{padding-top:18px}
+#view-edit .editGrid{align-items:start}
+#view-edit .dir,#view-edit .previewPanel{top:calc(var(--bar-offset,68px) + 18px);max-height:calc(100dvh - var(--bar-offset,68px) - 36px)}
+#view-edit .field{scroll-margin-top:calc(var(--bar-offset,68px) + 24px)}
+.statusbar .searchBox{flex:1 1 160px;max-width:330px}
+.statusbar .acts{flex-shrink:0}
+#pushTopBtn,#saveDraftBtn,#discardBtn,.statusbar .linkBtn{white-space:nowrap}
+#view-edit .dirBtn{padding-block:clamp(6px,1.05vh,12px)}
+@media(max-width:980px){#view-edit .dir,#view-edit .previewPanel{max-height:none}}
+body.annotating #view-edit .dir{max-height:none}
+@media(max-width:1509px){body.annotating #view-edit .previewPanel{max-height:none}}
+.screen .seedLabel:has(+.seedTests:empty),.screen .seedTests:empty,.screen .resRow:has(.legend:empty),.screen .jobsCard:has(.jobs:empty)>*{visibility:hidden}
 </style>
 <script>(()=>{
 if(isDisplay)return
@@ -3530,15 +3583,22 @@ function noteBlock(label,body){
 function pageCard(t,d,h){
  let spec=catalog.get(t)
  if(t==='设备来源'&&!q('#sensorName',h))spec={fields:['接口地址:选择物联网接口时必填，须为完整的 HTTP 或 HTTPS 地址'],notes:['校验:地址不得包含用户名或密码。格式正确不代表连接成功。']}
- if(!spec)return noteBlock(/计算|合计/.test(t)?'计算规则':/错误|校验/.test(t)?'校验规则':'交互规则',d)
+ if(spec&&!['企业基础资料','企业介绍与主营业务','荣誉资质排序','品种与对照','四类作物共用规则','月份范围','年度研发投入','鉴定与检测','设备来源','位置校验'].includes(t)){
+ spec={...spec,fields:spec.fields.map(text=>text.replace('必填','选填'))}
+}
+if(spec&&t==='企业基础资料')spec={...spec,fields:spec.fields.map(text=>text.startsWith('企业名称')?text:text.replace('必填','选填'))}
+if(spec&&t==='三项作业共用规则')spec={...spec,notes:['校验:未开展填 0，未统计可留空。小数或超出范围禁止应用。']}
+if(spec&&t==='按作物统计')spec={...spec,notes:['统计口径:未填时不计作零。填写 0 表示该类实际数量为零。']}
+if(!spec)return noteBlock(/计算|合计/.test(t)?'计算规则':/错误|校验/.test(t)?'校验规则':'交互规则',d)
  return fieldGrid(spec.fields)+spec.notes.map(n=>noteBlock(...n.split(':'))).join('')
 }
 function commonRules(){
  const blocks=[
+ ['空值展示','统计指标未填时，可在该项下选择显示“—”或隐藏。默认显示“—”，选择随草稿和版本保存。','数值 0 按实际值展示，隐藏设置仅在未填时生效。合计缺少分项时显示“—”。'],
  ['必填与选填','必填项为空时提示未填。选填项可留空，填写后同样校验。空值不按零处理。文本长度按去除首尾空格后的字符数检查。'],
  ['数字格式','只输入数值，不附单位或百分号。允许首尾空格和规范的千位分隔符，数字中间不能有空格。','整数字段不可带小数点。非负整数允许 0，正整数从 1 开始。','范围含上下限。先检查原值是否越界，再将标为一位小数的数值四舍五入。年份须为 1900 至 2100 的四位数字。'],
  ['计算与只读','只读项在来源模块维护，点击「来源」定位。源数据修改后重新计算。','除数为零时，单产、增幅、比率及占比显示“—”。'],
- ['校验与定位','普通字段允许带错暂存。输入时提示问题，离开字段时规范数字格式。整版发布前复查全部模块。','错误未修正时不能确认推送。点击错误返回对应配置项，修正后重新保存。'],
+ ['校验与定位','普通字段允许带错暂存。输入时提示问题，离开字段时规范数字格式。整版发布前复查全部模块。','错误未修正时不能确认应用新版本。点击错误返回对应配置项，修正后重新保存。'],
  ['异常与数据范围','保存失败时保留编辑内容，检查浏览器存储空间。其他窗口已更新时，当前操作不会覆盖该窗口的新数据。','配置保存在当前浏览器中。同一网址下打开的大屏会同步展示版本，其他设备不会自动同步。']
  ]
  return blocks.map(([title,...list])=>noteBlock(title,list.join(''))).join('')
@@ -3575,7 +3635,7 @@ function build(h){
  
  add('.tag.cur','展示中','同一时间只有一版生效。列表按版本号倒序排列，仅记录正式版本。保存草稿不会增加版本。')
  add('[onclick^="viewVersion"]','预览','查看所选行的版本内容。关闭预览回到列表，不改变展示中版本。')
- add('[onclick^="applyVersion"]','应用此版','仅历史版本提供此操作。点击核对当前和目标版本号。应用已有版本不新增记录，也不修改原推送时间。')
+ add('[onclick^="applyVersion"]','应用此版','版本列表仅历史行可点击。点击核对当前和目标版本号。应用已有版本不新增记录，也不修改原推送时间。')
 
  add('.emptyCard','首次配置','首次推送成功后生成第一条版本记录。')
  }else if(h===document.body){
@@ -3649,8 +3709,9 @@ function build(h){
 
  add('.statusbar .contentTitle','进入内容配置','优先回显已保存的草稿，无草稿时载入当前展示版。切换到版本管理时，未保存的改动需先选择保存、放弃或取消离开。')
  add('#discardBtn','撤销所有修改','仅有差异时显示。确认后所有模块还原为当前展示版，清除草稿。取消保留原输入。')
+ add('.blankChoice:not([hidden])','未填时大屏展示','仅空值显示此选项，逐项设置显示“—”或隐藏。输入数值后自动收起，0 仍正常显示。')
  add('#saveDraftBtn','保存草稿','有未保存输入时可用。保存整份配置，覆盖上一份草稿，不生成正式版本。与展示版一致时清除改动状态。')
- add('#pushTopBtn','整体推送','按钮数量为当前配置与展示版之间的改动数。无差异时禁用，未保存时提示先保存。点击后检查整份配置。确认推送会生成并自动应用新版本，无需再点「应用此版」。')
+ add('#pushTopBtn','应用此版','在内容配置中，此操作会创建新版本并立即展示。括号内为相对展示版的改动数。无差异时禁用，有未保存内容时先保存草稿。')
  add('.previewHead button','整屏预览','读取当前编辑内容，包含尚未保存的修改。关闭后回到当前模块，不改变展示版。')
  }else if(h.id==='modal'){
  title=q('h3',h)?.textContent||'操作确认'
@@ -3668,12 +3729,12 @@ function build(h){
  add('.geoHead','定位方式','默认跟随平台经纬度，适合移动无人机。手动定位后使用固定坐标，切回跟随后恢复平台位置。')
  add('.geoFields','位置校验','手动定位须同时填写经纬度，接受带正负号的十进制数字。经度范围为 −180 至 180，纬度为 −90 至 90，含边界。无效时不保存，坐标有效但超出地图范围时不落点。')
  add('.geoVisible','展示与移除','关闭开关保留配置；移除需再次确认，只从本大屏移除，平台设备仍保留。')
- add('#sensorSave','保存到草稿','设备校验失败时弹窗保留输入并显示原因。通过后更新编辑页和地图预览，仍需保存草稿、整体推送。')
+ add('#sensorSave','保存到草稿','设备校验失败时弹窗保留输入并显示原因。通过后更新编辑页和地图预览，仍需保存草稿、应用此版。')
  }else if(q('.pushSummary',h)){
  add('.pushSummary','核对整版改动','对照当前大屏检查全部模块。即使只修改了一项，也会整版推送。')
  add('#memo','版本名称','选填，最多 50 个字符。保存时去除首尾空格，全空白时使用系统版本号。')
  add('.pushCols > div:last-child h4','发布检查','错误数大于零时显示「先修正错误」。确认前再次检查草稿是否变更，已变更时须重新打开确认窗口。')
- add('.modalActs .primary','确认推送并应用','版本号取已有最大版本号加一。成功后新版本立即展示，原展示版转为历史版，清除草稿状态并进入版本管理。取消或写入失败时，保留原草稿和展示版。')
+ add('.modalActs .primary','确认应用新版本','版本号取已有最大版本号加一。成功后新版本立即展示，原展示版转为历史版，清除草稿状态并进入版本管理。取消或写入失败时，保留原草稿和展示版。')
  }else if(/研发说明/.test(title)){add('h3','弹窗与异常','按触发条件逐项操作，核对提示和处理后的草稿及大屏状态。')}else if(/数据源/.test(title)){
  add('input','设备来源','选择物联网接口时必须填写完整的 HTTP 或 HTTPS 地址。地址不能包含用户名或密码。')
  add('.modalActs .primary','验证来源','地址格式错误时保留弹窗和原设置。格式通过后先回填编辑页，保存草稿并推送后生效。格式通过不代表接口可用。')
