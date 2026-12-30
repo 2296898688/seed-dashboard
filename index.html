@@ -3461,6 +3461,24 @@ box-sizing:border-box!important;width:24px!important;height:24px!important;min-w
 
 
 .verTable .exampleOnly td{background:#f2f7ff;border-top:1px dashed #b6ccea;color:#385475}
+
+.annLayer .guideTabs{display:flex;margin:0 16px;gap:18px;flex-shrink:0;border-bottom:1px solid #d8e2ed}
+.annLayer .guideTabs button{background:none;color:#556980;font-size:14px;padding:10px 3px;border-radius:0;border-bottom:3px solid transparent}
+.annLayer .guideTabs button[aria-selected=true]{color:#1854b6;border-color:#205ac3;font-weight:700}
+.annLayer .annSide>strong{padding-bottom:5px;border:0}
+.annLayer .guideGeneral{overflow:auto;overscroll-behavior:contain;padding:0 18px 30px;scrollbar-width:thin}
+.annLayer .guideGeneral>.guideNote{padding:16px 0;margin:0;border-bottom:1px solid #e1e7ef}
+.annLayer .annCard{cursor:pointer;grid-template-columns:24px minmax(0,1fr);color:#173451}
+.annLayer .annCard:focus-visible{outline:2px solid #2464ce;outline-offset:-2px}
+.annLayer .annCard .ruleBody{min-width:0;padding:0;grid-column:1/-1}
+.annLayer table.guideGrid{width:100%;min-width:0;margin:6px 0 0;table-layout:fixed;border-collapse:collapse;border:1px solid #dce4ed;font-size:13px;line-height:1.55;background:white}
+.annLayer .guideGrid :is(td,th){background:#fff;border:1px solid #dce4ed;padding:7px 8px;vertical-align:top;font-size:13px;line-height:1.55;text-align:left;color:#394f67;white-space:normal;overflow-wrap:anywhere;font-weight:400}
+.annLayer .guideGrid th{background:#f0f4f9;color:#314b68;font-weight:600}
+.annLayer .guideGrid :is(td,th):first-child{width:36%}
+.annLayer .guideNote{margin-top:9px;text-align:left}
+.annLayer .guideNote strong{color:#385b83;font-weight:600;font-size:13px}
+.annLayer .guideGeneral strong{font-size:15px;color:#193962}
+.annLayer .guideNote .rulePoints{gap:4px;margin:4px 0}
 </style>
 <script>(()=>{
 if(isDisplay)return
@@ -3485,41 +3503,50 @@ function rulePoints(text){
  const points=text.split(/[。；]/).map(s=>s.trim()).filter(Boolean)
  return '<span class="rulePoints">'+points.map(s=>'<span class="rulePoint">'+esc(s)+'</span>').join('')+'</span>'
 }
-function pageIntro(h,title){
-const pages={
-versions:['只展示正式推送过的版本，按版本号倒序排列。应用历史版本直接切换大屏，不新增版本。推送成功后新增版本，原版本保留。'],
-enterprise:['名称、简介和主营业务去空格后不能为空。成立年份为 1900 至 2100 的四位数，注册资本为非负整数。荣誉至少一条，空行会阻止推送。'],
-top:['引用项只读，由来源模块重新计算。试验田面积、在研品系为非负整数。本年国审不得超过国审总数。成果转化收入可空，填写时为非负整数。'],
-breed:['数量必填且为非负整数。授权数大于申请数时禁止推送。国审或省审修改后，重新计算审定合计并同步综合统计。'],
-quality:['制种面积为非负整数，产量非负，纯度和发芽率范围为 0 至 100。产量和两项百分数四舍五入至一位小数。四项均需填写。'],
-jobs:['三项均必填，只接受 0 至 100 的整数。空值、小数或超限均提示字段错误并禁止推送。0 表示未开展，不将空值自动转为 0。'],
-map:['仅接受已有地块和可选作物。设备编号、名称不可为空或重复。手动定位须有有效经纬度。展示设置随版本推送，实时上报不写入版本。'],
-gantt:['每种作物至少保留一个阶段。阶段名去空格后不能为空。开始月和结束月均为 1 至 12，起止月均计入时间条。'],
-resource:['五类数量和核心份数均为必填非负整数。核心份数超过五类合计时阻止推送。修改任一分类后重算总量和占比。'],
-variety:['至少一个品种，名称去空格后非空且唯一。亩产、对照亩产为非负整数。生育期可空，填写时为正整数。每张检测表内品种与项目组合不可重复。'],
-support:['人数与机构数为非负整数。国家级平台数不得超过合作机构数。投入至少一年，年份为 1900 至 2100 且不可重复，强度为 0 至 100，保留一位小数。']
+const catalog=new Map("企业基础资料|企业名称:必填，去除首尾空格后非空|成立年份:必填，1900–2100 四位整数|注册资本:必填，非负整数（万元）\n企业介绍与主营业务|企业简介:必填，多行文本|主营业务:必填，多行文本@校验:两项独立校验，只输入空格或换行视为空。\n荣誉资质排序|荣誉名称:至少 1 条，每行非空@排序:上下移动改变展示顺序。首行不能上移，末行不能下移。空行须补全或删除。\n试验田规模|试验田面积:必填，非负整数（亩）|试验小区总数:只读，取自试验田分布|制种面积:只读，取自繁育与质量@联动:点击「来源」定位到对应配置项。\n种业资源|资源保存总量:只读，取自种质资源|累计审定或登记品种:只读，取自育种研发|在研品系:必填，非负整数（个）@计算:资源保存总量为五类种质数量之和。\n新品种审定|新品种审定:自动合计，只读|其中本年国审:必填，非负整数（个）@计算:新品种审定＝国审＋省审。@关联校验:本年国审不得超过国审总数。\n推广及转化|示范推广面积:必填，非负数，1 位小数（万亩）|推广面积同比:必填，可为负数，1 位小数（%）|成果转化收入:选填，非负整数（万元）\n科研支撑|科研人员总数:只读，取各学历人数合计|合作机构:只读，取自科研支撑|国家级科研平台:只读，取自科研支撑@联动:三项均在科研支撑模块维护。\n累计与本年新增|累计审定或登记:必填，非负整数（个）|本年新增:必填，非负整数（个）@统计口径:两项独立录入，累计值不由新增数推算。\n审定合计|国审、省审:分别必填，非负整数（个）|新品种审定:只读，国审＋省审@联动:任一项缺失时显示“—”。修改后同步更新综合统计。\n育种阶段|五阶段数量:各项必填，非负整数@联动:每一项对应漏斗图的一层，不跨阶段累加。\n品种权授权率|申请数、授权数:分别必填，非负整数（件）|授权率:只读，授权数 ÷ 申请数 × 100% @关联校验:授权数不得超过申请数。申请数为零时不计算授权率。\n制种面积与产量|制种面积:必填，非负整数（亩）|种子产量:必填，非负数，1 位小数（吨）@联动:制种面积同步到综合统计。\n单产换算|单产:自动计算（公斤/亩）@计算:产量（吨）× 1000 ÷ 制种面积（亩），结果取整。面积为零时不计算。\n种子质量|纯度、发芽率:分别必填，0–100，1 位小数（%）@校验:两项独立校验，合计不限。\n三项作业共用规则|播种、移栽、收获:分别必填，0–100 的整数（%）@校验:未开展填 0。留空、小数或超出范围均不允许推送。\n试验小区总数|小区总数:必填，非负整数（个）@联动:同步到综合统计，不按地块数计算。\n分区与作物|地块编号:只读，须为已有地块|对应作物:从列表选择，允许未指定@交互:切换分区或翻页不修改已选作物。\n展示与在线状态|展示开关:开启或关闭，推送后生效|在线状态:平台上报，只读@交互:关闭展示保留配置，点位和展示统计同步移除。离线不等于隐藏。\n四类作物共用规则|阶段名称:必填，去除首尾空格后非空|阶段数量:每种作物至少 1 条@校验:空名称提示对应行号，各作物分别校验。\n月份范围|开始月、结束月:下拉选择，1–12 月@绘制:首尾月都计入，同月占一格。结束月小于开始月时按跨年绘制。\n按作物统计|水稻、玉米、小麦、大豆、其他:各类必填，非负整数（份）@统计口径:每份种质仅计入一类。\n保存总量和占比|保存总量:只读，五类份数之和|分类占比:只读，分类份数 ÷ 总量 × 100% @联动:总量同步到综合统计。\n优异核心种质|核心份数:必填，非负整数（份）|核心占比:只读，核心份数 ÷ 总量 × 100% @关联校验:核心份数不得超过总量，不重复累加。\n品种与对照|品种名称:必填，去除首尾空格后唯一|品种、对照亩产:必填，非负整数（公斤/亩）|品种生育期:选填，正整数（天）|对照生育期:必填，非负整数（天）@关联校验:至少保留一个品种。@计算:亩产增幅＝（品种亩产 − 对照亩产）÷ 对照亩产 × 100%。对照为零时不计算。\n鉴定与检测|关联品种:选择已有品种|项目名称:必填，去除首尾空格后非空|抗性等级:鉴定时必选|检测值:检测时必填，可带正负号的整数或小数|检测单位:检测时必填，独立于检测值@关联校验:两表均可留空，新增行须填全。每张表内同一品种的项目名称不能重复。\n学历结构|博士、硕士、本科、其他:分别必填，非负整数（人）|人员总数:只读，四类人数之和@联动:总人数同步到综合统计。\n机构与平台|合作机构、国家级平台:分别必填，非负整数（家）@关联校验:国家级平台数不能大于合作机构数。\n年度研发投入|年份:必填，1900–2100 四位整数|投入强度:必填，0–100，1 位小数（%）@校验:至少保留一年，同一年不能重复。\n智慧育种与资质|分子标记与基因编辑应用:选填，非负整数|年度表型鉴定量:选填，非负整数|平台规模、平台资质:选填，文本\n版本改动|版本号:系统生成，倒序显示|版本名称:点击展开或收起改动|推送时间:记录首次推送时间@对比:展开查看改前值与改后值。首版没有上一版可对比。\n设备来源|设备编号:平台提供，必选且唯一|展示名称:必填，最多 100 字符，去除首尾空格后不可重名@校验:只可选择尚未加入的设备。\n位置校验|经度:−180 至 180，含边界|纬度:−90 至 90，含边界@校验:手动模式两项必填，可输入带正负号的十进制数。缺失或超限禁止保存。@地图显示:有效坐标超出地图范围时不落点。\n定位方式|跟随接口:默认使用平台位置|手动修改:使用固定经纬度@交互:切回跟随接口后重新采用平台坐标。\n版本名称|版本名称:选填，最多 50 字符@默认值:去除首尾空格后为空时使用版本号。\n核对整版改动|改动数:相对当前展示版的差异数|错误数:全量检查未通过的项数@推送范围:一次推送整份配置，包含所有模块。\n设备信息|在线状态:平台上报，只读|所在位置:由有效坐标匹配，只读\n监测数据|上报时间:平台最后一次上报时间|监测值:按设备类型展示数值及单位@异常处理:离线时以最后上报时间为准，历史读数不作为实时值。".split('\n').map(line=>{
+ const [table,...notes]=line.split('@'),[title,...fields]=table.split('|')
+ return [title,{fields,notes}]
+}))
+function fieldGrid(fields){
+ return '<table class="guideGrid"><thead><tr><th>字段</th><th>配置规则</th></tr></thead><tbody>'+fields.map(f=>{const [label,rule]=f.split(':');return '<tr><td>'+esc(label)+'</td><td>'+esc(rule.trim())+'</td></tr>'}).join('')+'</tbody></table>'
 }
-let r=pages[curView==='versions'?'versions':curRegion]
-if(h!==document.body){
- r=[
-
-
- [/选择设备|编辑设备/,['只配置设备展示和定位，不在此录入监测值。保存到草稿后还需要整版推送。']],
- [/设备数据源/,['定位、监测和视频通过设备编号匹配。连接失败时保留原来源。']],
- [/推送/,['按整份配置检查，不按单一模块推送。有错误时禁用确认按钮，选填项留空不提示，取消保留草稿。']],
- [/应用 v/,['确认后仅切换展示版本，保留已保存的草稿。取消时不修改任何内容。']],
- [/撤销/,['撤销范围是整份草稿。已展示的大屏保持不变。']],
- [/移除/,['移除本大屏中的关联，不删除平台设备。']],
- [/复制/,['复制只影响草稿，当前展示版本保持不变。']],
-
- [/物联网设备/,['筛选只影响当前列表，不改变后台设备开关。']],
- [/无人机|摄像头/,['画面与连接状态以最近上报为准，离线时不提供实时视频。']],
- [/企业概况/,['企业信息、主营业务和荣誉来自同一份配置，预览中只读。']],
- [/品种/,['按所选版本核对参试品种及其关联检测记录。']],
- [/科研/,['科研明细按当前预览版本展示，不在弹窗内修改。']]
- ].find(([p])=>p.test(title))?.[1]||['预览中可查看地图及各项明细，不改变草稿和展示版。']
+function noteBlock(label,body){
+ return '<div class="guideNote"><strong>'+esc(label)+'</strong>'+rulePoints(body)+'</div>'
 }
-return '<section class="annCommon"><div><strong>'+(h===document.body?'本页公共规则':'弹窗规则')+'</strong>'+rulePoints(r[0])+'</div></section>'
+function pageCard(t,d,h){
+ let spec=catalog.get(t)
+ if(t==='设备来源'&&!q('#sensorName',h))spec={fields:['接口地址:选择物联网接口时必填，须为完整的 HTTP 或 HTTPS 地址'],notes:['校验:地址不得包含用户名或密码。格式正确不代表连接成功。']}
+ if(!spec)return noteBlock(/计算|合计/.test(t)?'计算规则':/错误|校验/.test(t)?'校验规则':'交互规则',d)
+ return fieldGrid(spec.fields)+spec.notes.map(n=>noteBlock(...n.split(':'))).join('')
+}
+function commonRules(){
+ const blocks=[
+ ['输入与格式','必填项不可留空。选填项留空时不按 0 计算，填写后按字段规则校验。','非负整数允许 0，正整数从 1 开始。百分数只填数字，不附带百分号。','区间包含两端。标为 1 位小数的字段按一位小数取舍。年份须为四位整数。'],
+ ['只读与自动计算','只读值在来源模块修改。点击「来源」定位配置项。','计算项随源数据重新计算，不能直接编辑。'],
+ ['编辑与保存','进入内容配置时，优先显示已有草稿，否则显示当前展示版。','普通表单允许暂存未填完或有错误的内容。设备弹窗须通过校验后才能写入编辑页。','保存草稿更新同一份草稿，不新增正式版本。切换到版本管理时，未保存的输入可保存、放弃或取消离开。'],
+ ['预览与撤销','整屏预览读取当前输入，版本预览读取所选版本，两者均不发布。','撤销所有修改需确认，确认后全部模块回到展示版，原草稿不再保留。'],
+ ['整体推送','没有改动时不可推送。有未保存修改时须先保存草稿。','推送前检查全部模块。存在错误时禁止确认，点击问题定位后修正并重新保存。','确认成功后新增版本并更新大屏。取消不影响草稿和当前展示版。'],
+ ['应用历史版本','确认应用后仅切换展示版本，保留现有草稿，重新计算与展示版的差异。','操作完成后停留在版本管理，不新增版本，也不修改历史推送时间。'],
+ ['设备与实时数据','展示名称、开关、定位方式和手动坐标随整版配置生效。','在线状态、监测值和视频由平台更新，不需要重复推送。']
+ ]
+ return blocks.map(([title,...list])=>noteBlock(title,list.join(''))).join('')
+}
+function switchGuide(index,focus=false){
+ const buttons=layer.querySelectorAll('.guideTabs button')
+ buttons.forEach((button,i)=>{
+  button.setAttribute('aria-selected',String(i===index));button.tabIndex=i===index?0:-1
+  q('#'+button.getAttribute('aria-controls'),layer).hidden=i!==index
+ })
+ if(focus)buttons[index].focus()
+}
+function initTabs(title){
+ const nav=q('.guideTabs',layer)
+ nav.querySelectorAll('button').forEach((b,i)=>{
+  b.onclick=()=>switchGuide(i)
+  b.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();switchGuide(e.key==='Home'?0:e.key==='End'?1:1-i,true)}}
+ })
+ q('.guideGeneral',layer).innerHTML=commonRules()
+ switchGuide(0)
 }
 function build(h){
  let rows=[],title=''
@@ -3608,9 +3635,6 @@ function build(h){
 
 
 
- add('.statusbar .contentTitle','内容配置','有草稿时回显草稿，否则载入展示版。切换到版本管理前，未保存修改可保存、放弃或取消离开。')
- add('#saveDraftBtn','保存草稿','允许暂存未填完或有格式错误的字段。保存后仅更新本地草稿，展示版不变。')
- add('#pushTopBtn','整体推送','未保存时须先保存。字段错误在对应位置提示，点击发布检查中的错误可定位。存在错误时禁止确认推送，无改动时按钮置灰。')
  }else if(h.id==='modal'){
  title=q('h3',h)?.textContent||'操作确认'
 
@@ -3665,10 +3689,11 @@ function set(v){
  fitScreens();schedule()
 }
 function mark(i,fromPin){
+ switchGuide(0)
  chosen=items[i]?.t
  layer.querySelectorAll('[data-num]').forEach(b=>b.classList.toggle('picked',+b.dataset.num===i))
  const a=items[i].el,card=q('.annList [data-num="'+i+'"]',layer)
- if(fromPin)card.scrollIntoView({block:'nearest'})
+ if(fromPin){const list=q('.annList',layer);list.scrollTop+=card.getBoundingClientRect().top-list.getBoundingClientRect().top}
  else a.scrollIntoView({block:'center',inline:'nearest'})
  schedule()
 }
@@ -3684,17 +3709,17 @@ function update(){
  if(!same)chosen=''
  layer?.remove();host=h;key=id
  layer=document.createElement('div');layer.className='annLayer'
- layer.innerHTML='<aside class="annSide"><div class="annTop"><small>交互标注 · '+rows.length+' 项</small><button type="button">关闭标注</button></div><strong>'+esc(title)+'</strong><div class="annList"></div></aside><div class="annRing"></div>'
+ layer.innerHTML='<aside class="annSide"><div class="annTop"><small>交互标注 · '+rows.length+' 项</small><button type="button">关闭标注</button></div><strong>'+esc(title)+'</strong><div class="guideTabs" role="tablist" aria-label="研发说明"><button role="tab" type="button" id="guideLocalTab" aria-controls="guideLocal">本页标注</button><button role="tab" type="button" id="guideSharedTab" aria-controls="guideShared">通用规则</button></div><div class="annList" id="guideLocal" role="tabpanel" aria-labelledby="guideLocalTab"></div><div class="guideGeneral" role="tabpanel" id="guideShared" aria-labelledby="guideSharedTab" hidden></div></aside><div class="annRing"></div>'
  q('.annTop button',layer).onclick=()=>set(false)
  rows.forEach(({t,d},i)=>{
- const card=document.createElement('button'),pin=document.createElement('button')
- card.className='annCard';pin.className='annPin'
- card.innerHTML='<b>'+(i+1)+'</b><strong>'+esc(t)+'</strong><span class="ruleBody">'+rulePoints(d)+'</span>'
+ const card=document.createElement('div'),pin=document.createElement('button')
+ card.className='annCard';card.tabIndex=0;card.setAttribute('role','button');card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();card.click()}};pin.className='annPin'
+ card.innerHTML='<b>'+(i+1)+'</b><strong>'+esc(t)+'</strong><div class="ruleBody">'+pageCard(t,d,h)+'</div>'
  pin.textContent=i+1;pin.title=t;pin.setAttribute('aria-label','标注 '+(i+1)+' '+t)
  for(const b of [pin,card]){b.type='button';b.dataset.num=i;b.classList.toggle('picked',t===chosen);b.onclick=e=>{e.stopPropagation();mark(i,b===pin)}}
  q('.annList',layer).append(card);layer.append(pin)
  })
- q('.annList',layer).insertAdjacentHTML('afterbegin',pageIntro(h,title))
+ initTabs(title)
  layer.addEventListener('click',e=>e.stopPropagation())
  h.append(layer);q('.annList',layer).scrollTop=offset
  fitScreens()
